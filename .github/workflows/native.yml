@@ -57,9 +57,6 @@ on:
       - 'maestro/native/**'
       - 'pubspec.yaml'
       - '.github/workflows/native.yml'
-  schedule:
-    # Nightly, so the lanes stay honest between native changes.
-    - cron: '0 3 * * *'
   workflow_dispatch:
 
 
