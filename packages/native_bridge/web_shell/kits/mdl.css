@@ -21,7 +21,7 @@
 .dnn-fab.mdl-button--fab { background: var(--dnn-primary); }
 
 /* MDL cards default to a fixed 330x200 box */
-.dnn-mdl-card.mdl-card { width: 100%; max-width: 560px; min-height: 0; margin: 8px 0; overflow: visible; }
+.dnn-mdl-card.mdl-card { width: 100%; max-width: none; min-height: 0; margin: 8px 0; overflow: visible; }
 .dnn-mdl-card--outlined.mdl-card { box-shadow: none; border: 1px solid var(--dnn-divider); }
 .dnn-mdl-card--filled.mdl-card { box-shadow: none; }
 .dnn-mdl-card .mdl-card__title { padding: 16px 16px 0; }

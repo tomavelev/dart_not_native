@@ -134,6 +134,42 @@ void main() {
       expect(dnn('.dnn-expanded--loose > *'), contains('flex: 0 1 auto'));
       expect(dnn('.dnn-expanded--loose'), contains('align-items: flex-start'));
     });
+
+    test('a loose picture in a column takes only its room, centred', () {
+      const holder = '.dnn-column > .dnn-expanded--loose:has(> .dnn-image)';
+      expect(dnn(holder), contains('flex-grow: 0 !important'));
+      expect(dnn(holder), contains('flex-basis: auto !important'));
+      expect(dnn(holder), contains('align-items: center'));
+      // ...and may still be scaled down into the share.
+      expect(dnn('.dnn-expanded--loose > .dnn-image'), contains('min-height: 0'));
+    });
+
+    test('only the flexible children of a column give way', () {
+      expect(
+        dnn('.dnn-column:has(> .dnn-expanded) > :not(.dnn-expanded)'),
+        contains('flex-shrink: 0'),
+      );
+    });
+
+    test('a column that fills takes the height of a padding in a box', () {
+      for (final kind in [
+        'main-center',
+        'main-end',
+        'main-spaceBetween',
+        'main-spaceAround',
+        'main-spaceEvenly',
+        'size-max',
+      ]) {
+        final padding =
+            '.dnn-box > .dnn-padding:has(> .dnn-column--$kind:not(.dnn-column--size-min))';
+        expect(dnn(padding), contains('display: flex'));
+        expect(dnn(padding), contains('flex-direction: column'));
+      }
+      expect(
+        dnn('.dnn-box > .dnn-padding > .dnn-column'),
+        contains('min-height: 0'),
+      );
+    });
   });
 
   group('free-form composition', () {

@@ -44,7 +44,7 @@ html.dnn-kit-materialize { font-size: 14px; }
 html.dnn-kit-materialize input[type="range"]::-webkit-slider-thumb { background-color: var(--dnn-control-thumb, var(--dnn-control-active, #26a69a)); }
 html.dnn-kit-materialize input[type="range"]::-moz-range-thumb { background: var(--dnn-control-thumb, var(--dnn-control-active, #26a69a)); }
 
-.dnn-mz-card.card { width: 100%; max-width: 560px; margin: 8px 0; }
+.dnn-mz-card.card { width: 100%; max-width: none; margin: 8px 0; }
 .dnn-mz-card--outlined.card { box-shadow: none; border: 1px solid var(--dnn-divider); }
 .dnn-mz-card--filled.card { box-shadow: none; }
 .dnn-mz-card .card-title { font-size: 18px; font-weight: 500; line-height: 1.4; margin-bottom: 8px; }
