@@ -222,6 +222,15 @@ html, body {
   align-self: stretch;
   justify-self: stretch;
 }
+/* A column that stretches its children is as wide as it is allowed, in
+   Flutter: the children are made as wide as the most it may be, and it is as
+   wide as they are. Here a column it sits in would centre it at the width of
+   its content, so it, or a padding or a box around it, stretches instead. */
+.dnn-column > .dnn-column--stretch,
+.dnn-column > .dnn-padding:has(> .dnn-column--stretch),
+.dnn-column > .dnn-box:has(> .dnn-column--stretch) {
+  align-self: stretch;
+}
 /* A column asked to fill takes the height its row has, whatever the row does
    with children that hug: without this an Expanded holding one is as tall as
    the column's content, and a column whose content is itself a share of the

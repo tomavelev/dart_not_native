@@ -113,6 +113,10 @@ Found in a migrated app's home screen and lists:
   needs, so a small picture and its label are centred together, and the
   children that are not flexible keep their size (a two-line label is no
   longer cut while the picture takes the rest).
+- A `Column` with `crossAxisAlignment.stretch` is as wide as the column it is
+  in (directly, or through a `Padding` or a box), as in Flutter. It shrank to
+  its content when that column centred it, so a block of chips and headings
+  sat in the middle of the screen instead of along its left edge.
 - A card is as wide as it is given in every kit. The 560px cap left a list of
   cards in a narrow strip on a desktop window; Flutter's `Card` has none.
 

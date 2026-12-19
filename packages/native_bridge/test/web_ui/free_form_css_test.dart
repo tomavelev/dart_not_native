@@ -144,6 +144,16 @@ void main() {
       expect(dnn('.dnn-expanded--loose > .dnn-image'), contains('min-height: 0'));
     });
 
+    test('a column that stretches is as wide as the column it is in', () {
+      for (final selector in [
+        '.dnn-column > .dnn-column--stretch',
+        '.dnn-column > .dnn-padding:has(> .dnn-column--stretch)',
+        '.dnn-column > .dnn-box:has(> .dnn-column--stretch)',
+      ]) {
+        expect(dnn(selector), contains('align-self: stretch'));
+      }
+    });
+
     test('only the flexible children of a column give way', () {
       expect(
         dnn('.dnn-column:has(> .dnn-expanded) > :not(.dnn-expanded)'),
