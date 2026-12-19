@@ -100,6 +100,22 @@ Flutter, it now agrees, and these are the places existing code has to change:
   goldens compare structure, which is what this framework produces and what
   means the same thing on every machine.
 
+### A menu tile, and cards on a wide window (web)
+
+Found in a migrated app's home screen and lists:
+
+- A `Column` that centres or spreads its children inside a `Padding` in a box
+  (a grid tile: `Material` > `InkWell` > `Padding` > `Column`) now takes the
+  tile's height, as Flutter's `Padding` passes it through. It used to be as
+  tall as its content, so a `Flexible` picture in it got no room: a large one
+  spilled over the label under it, a small one sat behind the label.
+- A `Flexible` holding a picture in a column takes only the room the picture
+  needs, so a small picture and its label are centred together, and the
+  children that are not flexible keep their size (a two-line label is no
+  longer cut while the picture takes the rest).
+- A card is as wide as it is given in every kit. The 560px cap left a list of
+  cards in a narrow strip on a desktop window; Flutter's `Card` has none.
+
 ### A pointer between two pixels (web)
 
 - **Every pan, drag and long press on the web threw on a pointer whose

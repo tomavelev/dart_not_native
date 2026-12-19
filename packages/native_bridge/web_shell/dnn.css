@@ -244,6 +244,39 @@ html, body {
    it wants to be inside it. */
 .dnn-expanded--loose { align-items: flex-start; }
 .dnn-expanded--loose > * { flex: 0 1 auto; max-width: 100%; }
+/* A Flexible holding a picture, in a column: Flutter gives a loose child only
+   the room it takes, so a small picture and its caption are centred together
+   (the menu tile of an icon over a label) rather than the picture sitting at
+   the top of an empty share. A large one still gets no more than the share,
+   and is scaled down into it. Important, because the share is an inline style. */
+.dnn-column > .dnn-expanded--loose:has(> .dnn-image) {
+  flex-grow: 0 !important;
+  flex-basis: auto !important;
+  align-items: center;
+}
+.dnn-expanded--loose > .dnn-image { min-height: 0; }
+/* In Flutter the children that are not flexible are laid out first, at their
+   own size, and only Expanded and Flexible divide what is left: a label under
+   a picture keeps its two lines however big the picture is. */
+.dnn-column:has(> .dnn-expanded) > :not(.dnn-expanded) { flex-shrink: 0; }
+/* A column that has to fill - to centre or spread its children down it -
+   takes the height a Padding around it is given, as Flutter's Padding passes
+   its constraints straight through. A padding is not a flex container, so it
+   becomes one for such a column; the column may then also be shorter than its
+   content, which is what lets a Flexible inside it give way. Only in a box,
+   which hands its child a height (a grid tile, a SizedBox): elsewhere a
+   padding that turned flex would measure its width differently, and a card in
+   a list would stop filling the row. */
+.dnn-box > .dnn-padding:has(> .dnn-column--main-center:not(.dnn-column--size-min)),
+.dnn-box > .dnn-padding:has(> .dnn-column--main-end:not(.dnn-column--size-min)),
+.dnn-box > .dnn-padding:has(> .dnn-column--main-spaceBetween:not(.dnn-column--size-min)),
+.dnn-box > .dnn-padding:has(> .dnn-column--main-spaceAround:not(.dnn-column--size-min)),
+.dnn-box > .dnn-padding:has(> .dnn-column--main-spaceEvenly:not(.dnn-column--size-min)),
+.dnn-box > .dnn-padding:has(> .dnn-column--size-max:not(.dnn-column--size-min)) {
+  display: flex;
+  flex-direction: column;
+}
+.dnn-box > .dnn-padding > .dnn-column { min-height: 0; }
 .dnn-sizedbox { flex-shrink: 0; }
 .dnn-spacer { flex: 1 1 auto; }
 
@@ -623,8 +656,9 @@ button.dnn-textfield__icon--suffix:focus-visible { outline: 2px solid var(--dnn-
 /* ---- Surfaces --------------------------------------------------------- */
 
 .dnn-card {
+  /* As wide as it is given, as Flutter's Card is: no cap, so a list of cards
+     on a wide window fills its column. */
   width: 100%;
-  max-width: 560px;
   margin: 8px 0;
   border-radius: 4px;
   background: var(--dnn-surface);
