@@ -30,6 +30,21 @@ void main() {
     return (root.querySelector('input')! as web.HTMLElement).style;
   }
 
+  test('keyboard hints change independently and reset on the same input', () async {
+    await show({'autocorrect': false});
+    final input = root.querySelector('input')!;
+    expect(input.getAttribute('autocorrect'), 'off');
+    expect(input.hasAttribute('spellcheck'), isFalse);
+    await show({'enableSuggestions': false});
+    expect(input.hasAttribute('autocorrect'), isFalse);
+    expect(input.getAttribute('spellcheck'), 'false');
+    expect(input.getAttribute('writingsuggestions'), 'false');
+    await show({});
+    expect(root.querySelector('input'), input);
+    expect(input.hasAttribute('spellcheck'), isFalse);
+    expect(input.hasAttribute('writingsuggestions'), isFalse);
+  });
+
   test('versioned updates preserve newer typing and move the caret', () async {
     await show({
       'initialValue': '123',

@@ -3269,6 +3269,8 @@ class _NodeTextFieldState extends State<_NodeTextField> {
       focusNode: _focusNode,
       enabled: p['enabled'] != false,
       obscureText: p['obscureText'] == true,
+      autocorrect: p['autocorrect'] != false,
+      enableSuggestions: p['enableSuggestions'] != false,
       maxLines: p['obscureText'] == true ? 1 : maxLines,
       cursorColor: FlutterUIRenderer._color(p['cursorColor']),
       textInputAction: advances ? TextInputAction.next : TextInputAction.done,

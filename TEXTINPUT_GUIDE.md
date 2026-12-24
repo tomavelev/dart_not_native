@@ -20,6 +20,18 @@ The field itself is the platform's own editor - `UITextField` on iOS, `EditText`
 on Android, `<input>`/`<textarea>` on the web, a Flutter `TextField` under the
 Flutter engine - while the code stays a plain Flutter `TextField`.
 
+## Keyboard preferences
+
+For codes or identifiers, use `autocorrect: false` and
+`enableSuggestions: false` on `TextField` or `TextFormField`. Both default
+to true. These are keyboard hints. They do not prevent storage or autofill.
+
+Flutter receives both flags directly. Android requests autocorrection for
+ordinary text and disables correction along with suggestions when suggestions
+are off. iOS controls correction and spell checking separately and can turn
+off inline predictions on iOS 17 and later. Browsers receive `autocorrect`,
+`spellcheck` and `writingsuggestions` hints. Keyboard and browser support varies.
+
 ## A single text field
 
 ```dart

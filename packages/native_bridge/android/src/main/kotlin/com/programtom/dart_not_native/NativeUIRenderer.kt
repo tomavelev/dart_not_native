@@ -2508,7 +2508,8 @@ class NativeUIRenderer(
         // restarts its input connection - so a field that changes kind is
         // rebuilt. So is one whose touch handling changes.
         for (key in listOf(
-            "keyboardType", "textCapitalization", "readOnly", "tappable", "suffixTappable",
+            "keyboardType", "textCapitalization", "autocorrect", "enableSuggestions",
+            "readOnly", "tappable", "suffixTappable",
         )) {
             if (oldNode[key] != newNode[key]) return false
         }
@@ -4658,7 +4659,7 @@ class NativeUIRenderer(
             "characters" -> InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
             else -> 0
         }
-        return when (keyboard) {
+        val base = when (keyboard) {
             "number" -> InputType.TYPE_CLASS_NUMBER
             "decimal" -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
             "phone" -> InputType.TYPE_CLASS_PHONE
@@ -4672,6 +4673,13 @@ class NativeUIRenderer(
                     0
                 }
         }
+        // Text flags overlap numeric flags. Leave non-text keyboards alone.
+        if ((base and InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT) return base
+        if (node["enableSuggestions"] == false) {
+            return base or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        }
+        if (node["autocorrect"] == false || keyboard == "email" || keyboard == "url") return base
+        return base or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
     }
 
     /**

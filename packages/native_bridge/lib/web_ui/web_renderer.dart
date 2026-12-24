@@ -3886,6 +3886,10 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
       maxLength == null ? null : '${maxLength.toInt()}',
     );
     _attr(input, 'autocapitalize', _optStr(p['textCapitalization']));
+    _attr(input, 'autocorrect', p['autocorrect'] == false ? 'off' : null);
+    final suggestions = p['enableSuggestions'] == false ? 'false' : null;
+    _attr(input, 'writingsuggestions', suggestions);
+    _attr(input, 'spellcheck', suggestions);
     _set(input, 'text-align', _optStr(p['textAlign']));
     _attr(parts.root, 'data-tappable', p['tappable'] == true ? '' : null);
     if (p['tappable'] == true) {

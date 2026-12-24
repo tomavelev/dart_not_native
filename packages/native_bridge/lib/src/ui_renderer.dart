@@ -1219,6 +1219,8 @@ class UIBuilder {
     void Function()? onSuffixTap,
     int? maxLength,
     String? textCapitalization,
+    bool autocorrect = true,
+    bool enableSuggestions = true,
     String? textAlign,
   }) {
     if (onChanged != null ||
@@ -1276,6 +1278,8 @@ class UIBuilder {
         // 'none', 'words', 'sentences' or 'characters'.
         if (textCapitalization != null)
           'textCapitalization': textCapitalization,
+        if (!autocorrect) 'autocorrect': false,
+        if (!enableSuggestions) 'enableSuggestions': false,
         if (textAlign != null) 'textAlign': textAlign,
       },
     );

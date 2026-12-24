@@ -22,7 +22,7 @@ Future<void> main() async {
       }),
     );
     File('${app.path}/lib/material.dart').writeAsStringSync("""
-class TextField {const TextField({bool autocorrect=true, bool? unknown});}
+class TextField {const TextField({bool autocorrect=true, bool enableSuggestions=true, double cursorWidth=2.0, bool? unknown});}
 class AbsentWidget {const AbsentWidget();}
 class Text {const Text.special();}
 """);
@@ -32,8 +32,8 @@ import 'package:flutter/material.dart' as f;
 import 'package:provider/provider.dart';
 class TextField {TextField({bool? unknown});}
 void main() {
-  const f.TextField(autocorrect: false, unknown: true);
-  const f.TextField(autocorrect: true);
+  const f.TextField(autocorrect: false, enableSuggestions: false, cursorWidth: 4, unknown: true);
+  const f.TextField(autocorrect: true, cursorWidth: 2.0);
   TextField(unknown: false);
   const f.AbsentWidget();
   const f.Text.special();
@@ -49,7 +49,7 @@ void main() {
         .join('\n');
     if (actual !=
         """2 review_dependency provider
-5 ignored_property TextField.autocorrect
+5 ignored_property TextField.cursorWidth
 5 missing_property TextField.unknown
 8 missing_type AbsentWidget
 9 missing_constructor Text.special""")

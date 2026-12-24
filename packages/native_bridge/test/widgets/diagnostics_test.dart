@@ -16,6 +16,8 @@ void main() {
 
   test('default and supported properties stay quiet', () {
     mount(const MaterialApp(home: TextField(cursorColor: Color(0xff001122))));
+    mount(const TextField(autocorrect: false, enableSuggestions: false));
+    mount(TextFormField(autocorrect: false, enableSuggestions: false));
     expect(warnings, isEmpty);
   });
 
@@ -36,10 +38,10 @@ void main() {
   });
 
   test('fields and pages identify the original widget', () {
-    mount(TextFormField(autocorrect: false));
+    mount(TextFormField(cursorWidth: 3));
     mount(const PageView(pageSnapping: false, children: [Text('Page')]));
     expect(warnings, hasLength(2));
-    expect(warnings.first, contains('TextFormField.autocorrect'));
+    expect(warnings.first, contains('TextFormField.cursorWidth'));
     expect(warnings.last, contains('PageView.pageSnapping'));
   });
 

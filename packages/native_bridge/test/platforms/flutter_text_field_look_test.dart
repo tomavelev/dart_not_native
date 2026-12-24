@@ -33,6 +33,23 @@ void main() {
     return tester.widget<TextField>(find.byType(TextField));
   }
 
+  testWidgets('keyboard hints update without losing typed text', (tester) async {
+    final node = UIBuilder.textField(
+      hint: 'Code',
+      eventId: 'e',
+      autocorrect: false,
+      enableSuggestions: false,
+    );
+    final field = await show(tester, node.props);
+    expect(field.autocorrect, isFalse);
+    expect(field.enableSuggestions, isFalse);
+    await tester.enterText(find.byType(TextField), 'AB12');
+    final reset = await show(tester, {});
+    expect(reset.autocorrect, isTrue);
+    expect(reset.enableSuggestions, isTrue);
+    expect(reset.controller!.text, 'AB12');
+  });
+
   testWidgets('versioned updates preserve newer typing and move the caret', (
     tester,
   ) async {

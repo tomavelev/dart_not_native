@@ -2096,10 +2096,15 @@ class NativeUIRenderer {
     // there is no call to remake them on every keystroke.
     let fieldKeys = [
       "keyboardType", "textCapitalization", "textAlign", "prefixIcon", "suffixIcon",
-      "suffixTappable",
+      "suffixTappable", "autocorrect", "enableSuggestions",
     ]
     if fieldKeys.contains(where: { !valueEqual(oldNode[$0], newNode[$0]) }) {
       configureField(field, newNode)
+      if field.isFirstResponder &&
+        (!valueEqual(oldNode["autocorrect"], newNode["autocorrect"]) ||
+         !valueEqual(oldNode["enableSuggestions"], newNode["enableSuggestions"])) {
+        field.reloadInputViews()
+      }
     } else if let suffix = field.rightView as? UIButton {
       // Only the suffix is a button; the prefix is a picture and sends nothing.
       bindings[suffix.hash] = newNode
@@ -4389,6 +4394,12 @@ class NativeUIRenderer {
   }
 
   private func configureField(_ field: UITextField, _ node: [String: Any]) {
+    let suggestionsOff = node["enableSuggestions"] as? Bool == false
+    field.autocorrectionType = node["autocorrect"] as? Bool == false ? .no : .default
+    field.spellCheckingType = suggestionsOff ? .no : .default
+    if #available(iOS 17.0, *) {
+      field.inlinePredictionType = suggestionsOff ? .no : .default
+    }
     switch node["keyboardType"] as? String {
     case "number": field.keyboardType = .numberPad
     case "decimal": field.keyboardType = .decimalPad

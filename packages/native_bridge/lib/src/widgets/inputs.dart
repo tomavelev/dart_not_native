@@ -646,8 +646,11 @@ class TextField extends Widget {
   final bool autofocus;
   final bool obscureText;
 
-  /// Accepted and not carried.
+  /// Allow keyboard autocorrection where the input type supports it.
   final bool autocorrect;
+
+  /// Allow keyboard suggestions. The platform and keyboard decide which
+  /// suggestions they can suppress independently of autocorrection.
   final bool enableSuggestions;
 
   /// Accepted and not carried: the caret's shape and the selection handles
@@ -845,6 +848,8 @@ class TextField extends Widget {
           'floatingLabel': false,
         if (decoration?.errorText != null) 'error': decoration!.errorText,
         'obscureText': obscureText,
+        if (!autocorrect) 'autocorrect': false,
+        if (!enableSuggestions) 'enableSuggestions': false,
         'enabled': enabled ?? decoration?.enabled ?? true,
         if (controller != null) 'initialValue': controller.text,
         if (controller != null) 'valueVersion': controller._version,
@@ -1301,6 +1306,8 @@ class _TextFormFieldState extends FormFieldState<String> {
       readOnly: field.readOnly,
       autofocus: field.autofocus,
       obscureText: field.obscureText,
+      autocorrect: field.autocorrect,
+      enableSuggestions: field.enableSuggestions,
       maxLines: field.maxLines,
       minLines: field.minLines,
       maxLength: field.maxLength,

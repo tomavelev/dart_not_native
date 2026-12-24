@@ -15,6 +15,23 @@ void main() {
   Map<String, dynamic> props(Widget field) =>
       AppTester.widget(Scaffold(body: field)).ofType('TextField').single.props;
 
+  test('keyboard preferences travel independently and omit defaults', () {
+    final defaults = props(const TextField());
+    expect(defaults.containsKey('autocorrect'), isFalse);
+    expect(defaults.containsKey('enableSuggestions'), isFalse);
+    final plain = props(const TextField(autocorrect: false));
+    expect(plain['autocorrect'], isFalse);
+    expect(plain.containsKey('enableSuggestions'), isFalse);
+    final form = props(TextFormField(enableSuggestions: false));
+    expect(form['enableSuggestions'], isFalse);
+    expect(form.containsKey('autocorrect'), isFalse);
+    final both = props(
+      TextFormField(autocorrect: false, enableSuggestions: false),
+    );
+    expect(both['autocorrect'], isFalse);
+    expect(both['enableSuggestions'], isFalse);
+  });
+
   const look = [
     'textColor',
     'fontSize',

@@ -23,8 +23,6 @@ bool _checkProperties(_Owner owner, Widget widget) {
 
   switch (widget) {
     case TextField():
-      check('TextField.autocorrect', widget.autocorrect, true);
-      check('TextField.enableSuggestions', widget.enableSuggestions, true);
       check(
         'TextField.enableInteractiveSelection',
         widget.enableInteractiveSelection,
@@ -34,8 +32,6 @@ bool _checkProperties(_Owner owner, Widget widget) {
       check('TextField.cursorRadius', widget.cursorRadius);
       check('TextField.showCursor', widget.showCursor);
     case TextFormField():
-      check('TextFormField.autocorrect', widget.autocorrect, true);
-      check('TextFormField.enableSuggestions', widget.enableSuggestions, true);
       check(
         'TextFormField.enableInteractiveSelection',
         widget.enableInteractiveSelection,
