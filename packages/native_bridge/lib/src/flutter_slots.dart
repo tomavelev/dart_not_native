@@ -12,6 +12,9 @@ library;
 import 'listenable.dart';
 import 'ui_renderer.dart';
 
+/// A renderer that can host optional camera and map adapters in slots.
+abstract interface class FlutterViewAdapterHost {}
+
 /// Where a slot is, in logical pixels from the top left of the Flutter view.
 ///
 /// [visible] is false while the hole is scrolled out of sight or covered; the

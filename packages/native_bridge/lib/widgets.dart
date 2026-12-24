@@ -698,6 +698,8 @@ class _Owner {
   final Widget root;
   final _WidgetHost host;
   Set<String>? _warnedProperties;
+  static int _nextAdapterHost = 0;
+  late final int _adapterHost = _nextAdapterHost++;
   final Map<Object, State> _states = {};
   Set<Object> _activePass = {};
 

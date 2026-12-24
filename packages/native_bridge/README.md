@@ -305,3 +305,14 @@ restored unless the platform supplied a link. Saving stops at a route with
 arguments. Restoration stops at missing or guarded routes. Dialogs, anonymous
 pushes and GoRouter stacks are outside this snapshot. A GoRouter page's
 `restorationId` namespaces registered properties when the page is built.
+
+## Optional camera and map adapters
+
+For Android native slots and Flutter hosts, install the
+[camera adapter](../dart_not_native_camera/README.md) or
+[map adapter](../dart_not_native_maps/README.md) before starting the app.
+Without an adapter these hosts keep their placeholders. Native iOS and
+browser DOM renderers use their existing implementations.
+
+The [migration checker](../../tool/compatibility/README.md) scans Flutter
+constructor calls and selected plugin imports before porting an app.

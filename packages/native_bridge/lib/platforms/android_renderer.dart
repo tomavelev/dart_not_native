@@ -15,7 +15,8 @@ export 'android_ui_builder.dart';
 
 /// Android implementation of native UI renderer
 /// Renders widget trees to Android Views
-class AndroidNativeRenderer implements NativeUIRenderer, HasFrameProbe {
+class AndroidNativeRenderer
+    implements NativeUIRenderer, HasFrameProbe, FlutterViewAdapterHost {
   static const platform = MethodChannel(
     'com.programtom.dart_not_native/renderer',
   );

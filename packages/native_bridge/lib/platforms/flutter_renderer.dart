@@ -44,7 +44,8 @@ import '../src/native_ui_app.dart';
 /// controllers live here rather than in the tree, so a field keeps its focus
 /// and caret while the app re-renders around it; so do the scroll controllers
 /// of lazy lists, so a list keeps its offset.
-class FlutterUIRenderer implements NativeUIRenderer, HasFrameProbe {
+class FlutterUIRenderer
+    implements NativeUIRenderer, HasFrameProbe, FlutterViewAdapterHost {
   FlutterUIRenderer({this.onTreeChanged, this.theme = AppTheme.fallback});
 
   /// Called after every render; the host widget rebuilds from it.

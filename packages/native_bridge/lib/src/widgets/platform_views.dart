@@ -63,12 +63,38 @@ class SwipeActions extends Widget {
   );
 }
 
+/// Optional Flutter widget builders installed by the camera and map packages.
+/// The platform renderers with built-in implementations never need them.
+abstract final class PlatformViewAdapters {
+  static Object Function(CameraPreview)? camera;
+  static Object Function(MapView)? map;
+}
+
+WidgetNode? _adaptView<T extends Widget>(
+  _Owner owner,
+  T view,
+  String kind,
+  double height,
+  Object Function(T)? adapter,
+) {
+  if (adapter == null ||
+      !owner.host.isMounted ||
+      owner.host.renderer is! FlutterViewAdapterHost) {
+    return null;
+  }
+  final key = _idOf(view.key);
+  final id = 'dnn_${owner._adapterHost}_${kind}_${key ?? owner._autoId(kind)}';
+  final slot = FlutterSlot(slotId: id, height: height, builder: adapter(view));
+  final node = slot._render(owner);
+  return key == null ? node : _withProps(node, {'id': key});
+}
+
 /// A live camera preview.
 ///
 /// Framework-specific, like [MapView], and drawn where a camera costs nothing
 /// but a permission: **iOS** uses `AVCapture` and **web** `getUserMedia`.
-/// **Android and the Flutter host draw a placeholder** - CameraX and the
-/// `camera` plugin are dependencies the app chooses.
+/// Android and the Flutter host use the optional dart_not_native_camera
+/// adapter. Without it they show a placeholder.
 ///
 /// The app declares the permission itself: `NSCameraUsageDescription` in an
 /// iOS app's Info.plist (without it the system stops the app on the first
@@ -95,13 +121,15 @@ class CameraPreview extends Widget {
   final void Function(String status, String? message)? onStatus;
 
   @override
-  WidgetNode _render(_Owner owner) => UIBuilder.cameraPreview(
-    height: height,
-    facing: facing.name,
-    active: active,
-    onStatus: onStatus,
-    id: _idOf(key),
-  );
+  WidgetNode _render(_Owner owner) =>
+      _adaptView(owner, this, 'camera', height, PlatformViewAdapters.camera) ??
+      UIBuilder.cameraPreview(
+        height: height,
+        facing: facing.name,
+        active: active,
+        onStatus: onStatus,
+        id: _idOf(key),
+      );
 }
 
 /// Which camera a [CameraPreview] shows.
@@ -132,9 +160,8 @@ class MapMarker {
 /// draws one differs per target. **iOS** uses MapKit, which is free and needs
 /// no key. **Web** lays out raster tiles - OpenStreetMap's by default, free
 /// and attributed on screen; point [tileUrl] at your own source for anything
-/// but a demo. **Android and the Flutter host draw a labelled placeholder**,
-/// because the Maps SDK needs a dependency *and* an API key, which is the
-/// app's decision to make.
+/// but a demo. Android and the Flutter host use the optional
+/// dart_not_native_maps adapter, or show a placeholder without it.
 ///
 /// [onCameraIdle] reports where the map came to rest after a pan, never while
 /// it moves: a position per frame would rebuild the whole tree per frame.
@@ -160,30 +187,32 @@ class MapView extends Widget {
   final List<MapMarker> markers;
   final bool interactive;
 
-  /// Web only: the tile template, `{z}/{x}/{y}`.
+  /// Tile template for the browser and optional Flutter map adapter.
   final String? tileUrl;
   final void Function(double latitude, double longitude, double zoom)?
   onCameraIdle;
 
   @override
-  WidgetNode _render(_Owner owner) => UIBuilder.map(
-    latitude: latitude,
-    longitude: longitude,
-    zoom: zoom,
-    height: height,
-    interactive: interactive,
-    tileUrl: tileUrl,
-    onCameraIdle: onCameraIdle,
-    markers: [
-      for (final marker in markers)
-        (
-          latitude: marker.latitude,
-          longitude: marker.longitude,
-          label: marker.label,
-        ),
-    ],
-    id: _idOf(key),
-  );
+  WidgetNode _render(_Owner owner) =>
+      _adaptView(owner, this, 'map', height, PlatformViewAdapters.map) ??
+      UIBuilder.map(
+        latitude: latitude,
+        longitude: longitude,
+        zoom: zoom,
+        height: height,
+        interactive: interactive,
+        tileUrl: tileUrl,
+        onCameraIdle: onCameraIdle,
+        markers: [
+          for (final marker in markers)
+            (
+              latitude: marker.latitude,
+              longitude: marker.longitude,
+              label: marker.label,
+            ),
+        ],
+        id: _idOf(key),
+      );
 }
 
 /// A web page embedded in the screen, drawn with the platform's own browser
@@ -297,7 +326,6 @@ class Alert extends Widget {
     }
   }
 }
-
 
 /// A real Flutter widget inside a screen the platform draws - an ad banner, a
 /// chart package: the things that only exist as Flutter widgets.
