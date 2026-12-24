@@ -4602,7 +4602,9 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     final pan = p['panEventId'] is String;
     // What it is called and what it is are said once its children are in
     // place - see [_describeBox]. The keyboard reaches it either way.
-    if (!fresh || tap) _attr(box, 'tabindex', tap ? '0' : null);
+    final actionable = (tap || p['semanticTapEventId'] is String) &&
+        p['disabled'] != true;
+    if (!fresh || actionable) _attr(box, 'tabindex', actionable ? '0' : null);
     if (!fresh || p['tooltip'] != null) {
       _attr(box, 'title', _optStr(p['tooltip']));
     }
@@ -4623,13 +4625,8 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     // that is switched off (`disabled`).
     final off = ignored || p['disabled'] == true;
     if (!fresh || off) _attr(box, 'aria-disabled', off ? 'true' : null);
-    // A box that is on or off - a filter chip - is a toggle button.
-    final on = p['selected'];
-    if (!fresh || on is bool) {
-      _attr(box, 'aria-pressed', on is bool ? '$on' : null);
-    }
-    if (!fresh || tap || doubleTap) {
-      _attr(box, 'data-tap', tap || doubleTap ? '' : null);
+    if (!fresh || tap || doubleTap || actionable) {
+      _attr(box, 'data-tap', tap || doubleTap || actionable ? '' : null);
     }
     if (!fresh || hold || pan) {
       _attr(box, 'data-gesture', hold || pan ? '' : null);
@@ -4834,6 +4831,7 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     if (node.type != 'Box') return false;
     final p = node.props;
     return p['tapEventId'] is String ||
+        p['semanticTapEventId'] is String ||
         p['excludeSemantics'] == true ||
         (p['tooltip'] != null && p['semanticLabel'] == null);
   }
@@ -4858,14 +4856,16 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     bool canvas = false,
     bool fresh = true,
   }) {
-    final tap = p['tapEventId'] is String;
+    final tap = p['tapEventId'] is String || p['semanticTapEventId'] is String;
     final label = _optStr(p['semanticLabel']);
     final value = _optStr(p['semanticValue']);
     final stated = _ariaRoles[p['semanticRole']];
     final tooltip = _optStr(p['tooltip']);
     final live = p['liveRegion'] == true;
     final exclude = p['excludeSemantics'] == true;
+    final selected = p['selected'];
     if (fresh &&
+        selected is! bool &&
         !tap &&
         !live &&
         !exclude &&
@@ -4909,6 +4909,13 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
             : (canvas || label == null ? 'img' : 'group'));
     final progress = role == 'progressbar';
     _attr(box, 'role', role);
+    // Keep pressed state on toggle buttons and current state on other
+    // items. Clear the other attribute when the role changes.
+    if (!fresh || selected is bool) {
+      final state = selected is bool ? '$selected' : null;
+      _attr(box, 'aria-pressed', role == 'button' ? state : null);
+      _attr(box, 'aria-current', role == 'button' ? null : state);
+    }
     _attr(box, 'aria-level', role == 'heading' ? '2' : null);
     // The state is said after the name ("Upload, 40%"), as on the other
     // renderers. `aria-valuetext` is where it belongs, but only a range is
@@ -5527,7 +5534,8 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
   void _wire(web.Element box, _NodeState state) {
     final p = state.props;
     if (!state.clicks &&
-        (p['tapEventId'] is String || p['doubleTapEventId'] is String)) {
+        (p['tapEventId'] is String || p['doubleTapEventId'] is String ||
+            p['semanticTapEventId'] is String)) {
       state.clicks = true;
       box.addEventListener(
         'click',
@@ -5541,7 +5549,8 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
           // own Enter and its own spaces.
           if (event.key != 'Enter' && event.key != ' ') return;
           if (event.target != box) return;
-          final eventId = state.props['tapEventId'];
+          if (state.props['disabled'] == true) return;
+          final eventId = state.props['semanticTapEventId'] ?? state.props['tapEventId'];
           if (eventId is! String) return;
           // Space would otherwise scroll the page as well.
           event.preventDefault();
@@ -5731,7 +5740,8 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
   void _onClick(web.Element box, _NodeState state, web.MouseEvent event) {
     final tap = state.props['tapEventId'];
     final doubleTap = state.props['doubleTapEventId'];
-    if (tap is! String && doubleTap is! String) return;
+    final semantics = state.props['semanticTapEventId'];
+    if (tap is! String && doubleTap is! String && semantics is! String) return;
     if (!_owns(
       box,
       event.target,
@@ -5739,6 +5749,14 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     )) {
       return;
     }
+    if (event.detail == 0) {
+      if (state.props['disabled'] == true) return;
+      if (semantics is String) {
+        handleEvent(semantics, _centre(box));
+        return;
+      }
+    }
+    if (tap is! String && doubleTap is! String) return;
     // The click that ends a pan, a long press or a drag is not a tap, nor
     // one after the pointer went too far.
     if (state.pressLost) {

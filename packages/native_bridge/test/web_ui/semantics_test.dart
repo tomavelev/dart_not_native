@@ -946,12 +946,60 @@ void main() {
   // A button the app drew from a box and switched off has no tap left to be
   // found by, and a filter chip's tick is only a picture: the node says both.
   group('a box that stands for a control', () {
+    test('semantic activation, pointer clicks and disabled patches', () async {
+      listen(['assistive', 'pointer']);
+      WidgetNode control(bool disabled) => node('Box', {
+        'semanticTapEventId': 'assistive',
+        'tapEventId': 'pointer',
+        'disabled': disabled,
+        'selected': !disabled,
+      }, [text('Save')]);
+
+      await renderer.render(control(false));
+      box().click();
+      box().dispatchEvent(key('Enter'));
+      box().dispatchEvent(clickAt(12, 12));
+      expect(events, ['assistive', 'assistive', 'pointer']);
+      events.clear();
+
+      await renderer.render(control(true));
+      expect(attr(box(), 'aria-disabled'), 'true');
+      expect(attr(box(), 'aria-pressed'), 'false');
+      expect(attr(box(), 'tabindex'), isNull);
+      box().click();
+      box().dispatchEvent(key(' '));
+      expect(events, isEmpty);
+    });
+
+    test('an assistive action alone is keyboard reachable', () async {
+      listen(['open']);
+      await renderer.render(node('Box', {'semanticTapEventId': 'open'}));
+      expect(attr(box(), 'role'), 'button');
+      expect(attr(box(), 'tabindex'), '0');
+      box().dispatchEvent(clickAt(12, 12));
+      expect(events, isEmpty);
+      box().dispatchEvent(key(' '));
+      expect(events, ['open']);
+    });
+
     test('disabled is aria-disabled, with the role it was given', () async {
       await renderer.render(
         node('Box', {'disabled': true, 'semanticRole': 'button'}, [text('E')]),
       );
       expect(attr(box(), 'role'), 'button');
       expect(attr(box(), 'aria-disabled'), 'true');
+    });
+
+    test('selection follows a change from current item to toggle', () async {
+      await renderer.render(node('Box', {'selected': true}, [text('Home')]));
+      expect(attr(box(), 'aria-current'), 'true');
+      expect(attr(box(), 'aria-pressed'), isNull);
+      await renderer.render(node('Box', {
+        'selected': false,
+        'semanticRole': 'button',
+      }, [text('Home')]));
+      expect(attr(box(), 'aria-current'), isNull);
+      expect(attr(box(), 'aria-pressed'), 'false');
     });
 
     test('selected is aria-pressed, and follows a patch', () async {

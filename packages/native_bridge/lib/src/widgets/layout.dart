@@ -1464,9 +1464,9 @@ class AbsorbPointer extends Widget {
 /// [label], [value] and [hint] are what is said. [header], [button] and
 /// [image] say what the child is, [liveRegion] has its changes announced,
 /// and [excludeSemantics] leaves the label in place of everything inside.
-/// `selected`, `enabled` and [onTap] are accepted and not carried: the
-/// platform's own controls announce their state, and a tap belongs on a
-/// `GestureDetector`, which a screen reader can activate.
+/// [selected] and [enabled] describe the control. [onTap] handles assistive
+/// activation independently of a child's pointer gesture. A disabled control
+/// keeps its description but offers no activation.
 class Semantics extends Widget {
   const Semantics({
     super.key,
@@ -1506,14 +1506,25 @@ class Semantics extends Widget {
     final spoken = [label, value, hint].whereType<String>().join(', ');
     final role = header == true
         ? 'heading'
-        : button == true
+        : button == true || (onTap != null && enabled == false)
         ? 'button'
         : image == true
         ? 'image'
         : null;
     final id = _idOf(key);
     final live = liveRegion == true;
-    if (spoken.isEmpty && !live && !excludeSemantics) {
+    final action = onTap;
+    final state = <String, dynamic>{
+      'selected': ?selected,
+      if (enabled != null) 'disabled': !enabled!,
+    };
+    if (action != null && enabled != false) {
+      final bindings = EventBindings.required;
+      final event = bindings.allocate(key: id == null ? null : '$id.semantics');
+      bindings.onTap(event, action);
+      state['semanticTapEventId'] = event;
+    }
+    if (spoken.isEmpty && !live && !excludeSemantics && state.isEmpty) {
       if (node == null) return UIBuilder.sizedBox();
       // Only a role, or a key: both are said of the child itself, so a
       // heading is the text a reader lands on rather than a box around it.
@@ -1528,13 +1539,14 @@ class Semantics extends Widget {
     // with the name on the one that does nothing.
     if (node != null && _takesTouch(node) && !live && !excludeSemantics) {
       return _withProps(node, {
+        ...state,
         if (spoken.isNotEmpty && node.props['semanticLabel'] == null)
           'semanticLabel': spoken,
         'semanticRole': ?role,
         if (id != null && node.props['id'] == null) 'id': id,
       });
     }
-    return UIBuilder.box(
+    final box = UIBuilder.box(
       semanticLabel: spoken.isEmpty ? null : spoken,
       semanticRole: role,
       liveRegion: live,
@@ -1542,13 +1554,16 @@ class Semantics extends Widget {
       id: id,
       child: node,
     );
+    return state.isEmpty ? box : _withProps(box, state);
   }
 }
 
 /// Whether [node] is a box a finger - or a screen reader - can activate.
 bool _takesTouch(WidgetNode node) =>
     node.type == 'Box' &&
-    (node.props['tapEventId'] != null || node.props['longPressEventId'] != null);
+    (node.props['tapEventId'] != null ||
+        node.props['semanticTapEventId'] != null ||
+        node.props['longPressEventId'] != null);
 
 /// Flutter merges the semantics of a subtree into one announcement; each
 /// platform control already is one here, so this is its child.

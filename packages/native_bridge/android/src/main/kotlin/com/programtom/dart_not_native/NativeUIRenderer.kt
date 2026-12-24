@@ -2702,6 +2702,19 @@ class NativeUIRenderer(
         // A button drawn from a box and switched off has no tap left to be
         // told from text by; the node says so.
         access.disabled = node["type"] == "Box" && node["disabled"] == true
+        val semanticTap = node["semanticTapEventId"] as? String
+        access.semanticTap = semanticTap?.let { event ->
+            { sendEvent(event, emptyMap()) }
+        }
+        if (semanticTap != null && role == null) {
+            access.className = android.widget.Button::class.java.name
+        }
+        if (node["type"] == "Box" && (semanticTap != null ||
+                node["selected"] != null || node["disabled"] != null) &&
+            target.importantForAccessibility == View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        ) {
+            target.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        }
         // On or off, for a box that is a toggle - a filter chip's tick is a
         // picture, and says nothing to a reader.
         access.selected = if (node["type"] == "Box") node["selected"] as? Boolean else null
@@ -6190,6 +6203,8 @@ class NativeUIRenderer(
         val hides = node["excludeSemantics"] == true
         if (box.hidesChildren != hides) box.hidesChildren = hides
         val tooltip = node["tooltip"] as? String
+        box.semanticControl = node["semanticTapEventId"] != null ||
+            node["selected"] != null || node["disabled"] != null
         box.tooltipLabel = tooltip
         if (tooltip != null || box.tag == TOOLTIP_TAG) {
             TooltipCompat.setTooltipText(box, tooltip)

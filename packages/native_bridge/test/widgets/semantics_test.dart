@@ -25,6 +25,41 @@ WidgetNode _byId(Widget widget, String id) =>
 
 void main() {
   group('Semantics', () {
+    test('a semantic action and a gesture keep separate callbacks', () async {
+      final calls = <String>[];
+      final renderer = InMemoryRenderer();
+      final app = hostApp(Semantics(
+        selected: false,
+        enabled: true,
+        onTap: () => calls.add('assistive'),
+        child: GestureDetector(
+          onTap: () => calls.add('pointer'),
+          child: const Text('Save'),
+        ),
+      ))..mount(renderer);
+      addTearDown(app.unmount);
+      final box = _walk(renderer.tree!).singleWhere((n) => n.type == 'Box');
+      expect(box.props['selected'], isFalse);
+      expect(box.props['disabled'], isFalse);
+      await renderer.handleEvent(box.props['semanticTapEventId'] as String, {});
+      await renderer.handleEvent(box.props['tapEventId'] as String, {});
+      expect(calls, ['assistive', 'pointer']);
+    });
+
+    test('disabled controls keep selection and omit activation', () {
+      final box = _byId(Semantics(
+        key: const ValueKey('tab'),
+        enabled: false,
+        selected: true,
+        onTap: () => fail('disabled'),
+        child: const Text('Tab'),
+      ), 'tab');
+      expect(box.props['selected'], isTrue);
+      expect(box.props['semanticRole'], 'button');
+      expect(box.props['disabled'], isTrue);
+      expect(box.props.containsKey('semanticTapEventId'), isFalse);
+    });
+
     test('a header is said of the text itself, not a box around it', () {
       final nodes = _nodes(
         const Semantics(header: true, child: Text('Guests')),

@@ -198,6 +198,7 @@ struct DnnBoxStyle {
   var pivot: (CGFloat, CGFloat, CGFloat, CGFloat) = (-1, -1, 0, 0)
 
   var tapEventId: String?
+  var semanticTapEventId: String?
   /// Told as a finger goes down, and `_cancel` when it does not make a tap.
   var tapDownEventId: String?
   var doubleTapEventId: String?
@@ -1182,7 +1183,7 @@ class DnnBoxView: UIView, DnnSingleChildHost, UIDragInteractionDelegate,
 
   /// Whether a tap or a long press on the box means something.
   private var isActivatable: Bool {
-    style.tapEventId != nil || style.longPressEventId != nil
+    style.tapEventId != nil || style.semanticTapEventId != nil || style.longPressEventId != nil
   }
 
   /// Whether the box sits in one that lets no touch through (`IgnorePointer`),
@@ -1263,7 +1264,7 @@ class DnnBoxView: UIView, DnnSingleChildHost, UIDragInteractionDelegate,
   override var isAccessibilityElement: Bool {
     get {
       if !style.excludeSemantics, holdsActionable(content) { return false }
-      if statedLabel != nil || isActivatable { return true }
+      if statedLabel != nil || isActivatable || style.selected != nil || style.disabled { return true }
       // A tooltip names the box only when nothing inside already says what
       // it is; text inside is read where it stands.
       guard let tooltip = style.tooltip,
@@ -1287,7 +1288,7 @@ class DnnBoxView: UIView, DnnSingleChildHost, UIDragInteractionDelegate,
   override var accessibilityTraits: UIAccessibilityTraits {
     get {
       var traits = super.accessibilityTraits.union(roleTraits)
-      if style.tapEventId != nil { traits.insert(.button) }
+      if style.tapEventId != nil || style.semanticTapEventId != nil { traits.insert(.button) }
       if style.liveRegion { traits.insert(.updatesFrequently) }
       // Still there to be read, and said to be unavailable.
       if isActivatable, pointerIgnored { traits.insert(.notEnabled) }
@@ -1301,14 +1302,15 @@ class DnnBoxView: UIView, DnnSingleChildHost, UIDragInteractionDelegate,
   /// What a screen reader's "activate" does: the tap, at the middle, with the
   /// payload a finger there would send.
   override func accessibilityActivate() -> Bool {
-    guard let eventId = style.tapEventId, !pointerIgnored else { return false }
+    guard !style.disabled, !pointerIgnored,
+      let eventId = style.semanticTapEventId ?? style.tapEventId else { return false }
     onEvent?(eventId, pointData(CGPoint(x: surface.bounds.midX, y: surface.bounds.midY)))
     return true
   }
 
   /// The "Long press" action: the long press, at the middle.
   @objc private func handleAccessibilityLongPress(_ action: UIAccessibilityCustomAction) -> Bool {
-    guard let eventId = style.longPressEventId, !pointerIgnored else { return false }
+    guard let eventId = style.longPressEventId, !style.disabled, !pointerIgnored else { return false }
     onEvent?(eventId, pointData(CGPoint(x: surface.bounds.midX, y: surface.bounds.midY)))
     return true
   }

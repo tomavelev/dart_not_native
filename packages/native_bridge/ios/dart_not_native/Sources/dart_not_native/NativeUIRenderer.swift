@@ -6061,6 +6061,7 @@ class NativeUIRenderer {
     }
 
     style.tapEventId = node["tapEventId"] as? String
+    style.semanticTapEventId = node["semanticTapEventId"] as? String
     style.tapDownEventId = node["tapDownEventId"] as? String
     style.doubleTapEventId = node["doubleTapEventId"] as? String
     style.longPressEventId = node["longPressEventId"] as? String

@@ -2397,11 +2397,31 @@ class FlutterUIRenderer implements NativeUIRenderer, HasFrameProbe {
             );
     }
 
-    if (p['ignorePointer'] == true) box = IgnorePointer(child: box);
     final semanticLabel = _optString(p['semanticLabel']);
-    if (semanticLabel != null) {
-      box = Semantics(label: semanticLabel, container: true, child: box);
+    final semanticTap = _optString(p['semanticTapEventId']);
+    final role = p['semanticRole'];
+    final disabled = p['disabled'] as bool?;
+    final selected = p['selected'] as bool?;
+    if (semanticLabel != null || semanticTap != null || role != null ||
+        disabled != null || selected != null || p['liveRegion'] == true ||
+        p['excludeSemantics'] == true) {
+      box = Semantics(
+        label: semanticLabel,
+        container: true,
+        selected: selected,
+        enabled: disabled == null ? null : !disabled,
+        button: role == 'button' || (role == null && semanticTap != null),
+        header: role == 'heading',
+        image: role == 'image',
+        liveRegion: p['liveRegion'] == true,
+        excludeSemantics: p['excludeSemantics'] == true,
+        onTap: semanticTap == null || disabled == true
+            ? null
+            : () => handleEvent(semanticTap, {}),
+        child: box,
+      );
     }
+    if (p['ignorePointer'] == true) box = IgnorePointer(child: box);
     final tooltip = _optString(p['tooltip']);
     if (tooltip != null) box = Tooltip(message: tooltip, child: box);
     final focusEventId = _optString(p['focusEventId']);
@@ -4959,6 +4979,8 @@ class _NodeBoxState extends State<_NodeBox> {
     final longPress = _id('longPressEventId');
     final pan = _id('panEventId');
     final ripple = widget.props['ripple'] == true;
+    final excludeGesture = widget.props['semanticTapEventId'] != null ||
+        widget.props['disabled'] == true;
 
     var content = widget.child;
     if (ripple) {
@@ -4969,6 +4991,7 @@ class _NodeBoxState extends State<_NodeBox> {
         type: MaterialType.transparency,
         child: InkWell(
           customBorder: widget.inkShape,
+          excludeFromSemantics: excludeGesture,
           onTapDown: (details) {
             _down = details.globalPosition;
             pressed(details);
@@ -5005,6 +5028,7 @@ class _NodeBoxState extends State<_NodeBox> {
     final scales = pan != null && widget.props['panScale'] == true;
     if (scales) {
       return GestureDetector(
+        excludeFromSemantics: excludeGesture,
         behavior: HitTestBehavior.opaque,
         onTapUp: tapsHere && tap != null
             ? (details) => _point(tap, details.globalPosition)
@@ -5022,6 +5046,7 @@ class _NodeBoxState extends State<_NodeBox> {
       );
     }
     return GestureDetector(
+      excludeFromSemantics: excludeGesture,
       // A box takes touches over all of itself, painted or not.
       behavior: HitTestBehavior.opaque,
       onTapUp: tapsHere && tap != null

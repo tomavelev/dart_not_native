@@ -212,6 +212,7 @@ internal class NodeAccessibility(private val inner: AccessibilityDelegateCompat?
 
     /** A box that stands for a control which is switched off. */
     var disabled: Boolean = false
+    var semanticTap: (() -> Unit)? = null
 
     /** The class a node is announced as when its view's own would mislead - `semanticRole`. */
     var className: CharSequence? = null
@@ -234,7 +235,11 @@ internal class NodeAccessibility(private val inner: AccessibilityDelegateCompat?
         // device test can ask for (`selected=true`).
         selected?.let { info.isSelected = it }
         text?.let { info.text = it }
-        if (pointerIgnored(host)) {
+        if (semanticTap != null) {
+            info.isClickable = true
+            info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK)
+        }
+        if (disabled || pointerIgnored(host)) {
             // Still there to be read, and said to be unavailable: a touch
             // would not reach it, so "activate" must not either.
             if (info.isClickable || info.isLongClickable) info.isEnabled = false
@@ -250,7 +255,10 @@ internal class NodeAccessibility(private val inner: AccessibilityDelegateCompat?
     override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
         val activates = action == AccessibilityNodeInfo.ACTION_CLICK ||
             action == AccessibilityNodeInfo.ACTION_LONG_CLICK
-        if (activates && pointerIgnored(host)) return false
+        if (activates && (disabled || pointerIgnored(host))) return false
+        if (action == AccessibilityNodeInfo.ACTION_CLICK) {
+            semanticTap?.let { it(); return true }
+        }
         return inner?.performAccessibilityAction(host, action, args)
             ?: super.performAccessibilityAction(host, action, args)
     }
@@ -1463,7 +1471,9 @@ internal open class BoxLayout(context: Context, private val host: ViewHost) :
     }
 
     private fun namesItself() =
-        (isClickable || isLongClickable) && contentDescription.isNullOrEmpty()
+        (isClickable || isLongClickable || semanticControl) && contentDescription.isNullOrEmpty()
+
+    var semanticControl = false
 
     /** The text a reader would merge into [group]: what is not itself something to activate. */
     private fun collectText(
