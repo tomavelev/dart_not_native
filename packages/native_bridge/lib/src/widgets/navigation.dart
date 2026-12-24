@@ -514,11 +514,15 @@ class CheckedPopupMenuItem<T> extends PopupMenuItem<T> {
 /// would write by hand - and [position] is accepted and not used. The entry
 /// that [PopupMenuEntry.represents] [initialValue] is marked with a tick,
 /// where Flutter scrolls the menu to it and highlights it.
+///
+/// Padding, constraints and Material styling apply to the entry panel inside
+/// the dialog. A bounded height lets the entries scroll within the panel.
 Future<T?> showMenu<T>({
   required BuildContext context,
   Object? position,
   required List<PopupMenuEntry<T>> items,
   T? initialValue,
+  EdgeInsetsGeometry? menuPadding,
   double? elevation,
   Color? shadowColor,
   Color? surfaceTintColor,
@@ -535,6 +539,13 @@ Future<T?> showMenu<T>({
     items,
     initialValue: initialValue,
     title: semanticLabel,
+    menuPadding: menuPadding,
+    elevation: elevation,
+    shadowColor: shadowColor,
+    shape: shape,
+    color: color,
+    constraints: constraints,
+    clipBehavior: clipBehavior,
     routeSettings: routeSettings,
   );
   picked?.onTap?.call();
@@ -547,13 +558,19 @@ Future<PopupMenuItem<T>?> _pickFromMenu<T>(
   List<PopupMenuEntry<T>> items, {
   T? initialValue,
   String? title,
+  EdgeInsetsGeometry? menuPadding,
+  double? elevation,
+  Color? shadowColor,
+  ShapeBorder? shape,
+  Color? color,
+  BoxConstraints? constraints,
+  Clip clipBehavior = Clip.none,
   RouteSettings? routeSettings,
 }) => showDialog<PopupMenuItem<T>>(
   context: context,
   routeSettings: routeSettings,
-  builder: (menu) => SimpleDialog(
-    title: title == null ? null : Text(title),
-    children: [
+  builder: (menu) {
+    final rows = <Widget>[
       for (final entry in items)
         if (entry is PopupMenuItem<T>)
           InkWell(
@@ -570,18 +587,63 @@ Future<PopupMenuItem<T>?> _pickFromMenu<T>(
           )
         else
           entry,
-    ],
-  ),
+    ];
+    SimpleDialog dialog(List<Widget> children) => SimpleDialog(
+      title: title == null ? null : Text(title),
+      children: children,
+    );
+
+    // Keep the original dialog tree when the platform handles all styling.
+    final styled =
+        color != null ||
+        shape != null ||
+        elevation != null ||
+        shadowColor != null ||
+        clipBehavior != Clip.none;
+    if (!styled && menuPadding == null && constraints == null) {
+      return dialog(rows);
+    }
+
+    Widget panel = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: rows,
+    );
+    if (menuPadding != null) {
+      panel = Padding(padding: menuPadding, child: panel);
+    }
+    if (constraints?.hasBoundedHeight ?? false) {
+      panel = SingleChildScrollView(child: panel);
+    }
+    if (styled) {
+      panel = Material(
+        color: color,
+        shape: shape,
+        elevation: elevation ?? (shadowColor == null ? 0 : 8),
+        shadowColor: shadowColor,
+        clipBehavior: clipBehavior,
+        child: panel,
+      );
+    }
+    if (constraints != null) {
+      // Loosen the dialog column's stretch before applying a maximum width.
+      panel = Center(
+        heightFactor: 1,
+        child: ConstrainedBox(constraints: constraints, child: panel),
+      );
+    }
+    return dialog([panel]);
+  },
 );
 
 /// A button that opens a menu of choices: the three dots of an app bar, or
 /// any [child] an app would rather show.
 ///
-/// The menu is [showMenu]'s - a dialog listing the entries, not a card
-/// anchored to the button - so the parameters about where the menu goes and
-/// what its surface looks like ([offset], [position], [elevation], [shape],
-/// [color], [constraints]) are accepted and not carried. What it does is
-/// Flutter's: [onOpened] when the menu opens, an entry's own `onTap` and then
+/// The menu uses [showMenu]'s dialog. [menuPadding], [constraints] and
+/// Material styling apply to the panel inside it. The platform controls
+/// placement, so [offset] and [position] have no effect.
+///
+/// Calls [onOpened] when the menu opens, an entry's own `onTap` and then
 /// [onSelected] with its value when one is chosen, [onCanceled] when the menu
 /// is closed without a choice. An entry with no value calls only its `onTap`.
 class PopupMenuButton<T> extends StatelessWidget {
@@ -648,8 +710,7 @@ class PopupMenuButton<T> extends StatelessWidget {
   final ButtonStyle? style;
   final RouteSettings? routeSettings;
 
-  /// Accepted and not carried: the menu is a dialog, in the dialog's place
-  /// and with the dialog's surface.
+  /// The entry panel's elevation. A custom shadow defaults to elevation 8.
   final double? elevation;
   final Color? shadowColor;
   final Color? surfaceTintColor;
@@ -673,6 +734,13 @@ class PopupMenuButton<T> extends StatelessWidget {
       context,
       items,
       initialValue: initialValue,
+      menuPadding: menuPadding,
+      elevation: elevation,
+      shadowColor: shadowColor,
+      shape: shape,
+      color: color,
+      constraints: constraints,
+      clipBehavior: clipBehavior,
       routeSettings: routeSettings,
     );
     if (picked == null) return onCanceled?.call();

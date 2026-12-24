@@ -74,17 +74,10 @@ bool _checkProperties(_Owner owner, Widget widget) {
       check('PageView.pageSnapping', widget.pageSnapping, true);
       check('PageView.padEnds', widget.padEnds, true);
     case PopupMenuButton():
-      check('PopupMenuButton.elevation', widget.elevation);
-      check('PopupMenuButton.shadowColor', widget.shadowColor);
       check('PopupMenuButton.surfaceTintColor', widget.surfaceTintColor);
-      check('PopupMenuButton.menuPadding', widget.menuPadding);
       check('PopupMenuButton.splashRadius', widget.splashRadius);
-      check('PopupMenuButton.shape', widget.shape);
-      check('PopupMenuButton.color', widget.color);
       check('PopupMenuButton.enableFeedback', widget.enableFeedback);
-      check('PopupMenuButton.constraints', widget.constraints);
       check('PopupMenuButton.position', widget.position);
-      check('PopupMenuButton.clipBehavior', widget.clipBehavior, Clip.none);
       check('PopupMenuButton.useRootNavigator', widget.useRootNavigator, false);
     case DropdownButton():
       check('DropdownButton.elevation', widget.elevation, 8);

@@ -95,6 +95,57 @@ void main() {
       expect(_shows(renderer, '200 lines'), isTrue);
     });
 
+    test('a styled menu scrolls and selects entries', () async {
+      final warnings = <String>[];
+      WidgetDiagnostics.onUnsupportedProperty = warnings.add;
+      addTearDown(() => WidgetDiagnostics.onUnsupportedProperty = null);
+      final renderer = _mount(
+        MaterialApp(
+          home: Scaffold(
+            body: PopupMenuButton<int>(
+              key: const ValueKey('menu'),
+              menuPadding: const EdgeInsets.all(11),
+              constraints: const BoxConstraints(maxWidth: 240, maxHeight: 72),
+              elevation: 4,
+              shadowColor: const Color(0xff112233),
+              color: const Color(0xff445566),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(13),
+              ),
+              clipBehavior: Clip.hardEdge,
+              surfaceTintColor: Colors.red,
+              initialValue: 2,
+              onSelected: (value) => log.add('selected $value'),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 1, child: Text('First')),
+                PopupMenuItem(value: 2, child: Text('Second')),
+              ],
+            ),
+          ),
+        ),
+      );
+      await _tapId(renderer, 'menu');
+      expect(warnings.single, contains('PopupMenuButton.surfaceTintColor'));
+      final dialog = nodesOfType(renderer.tree!, 'Dialog').single;
+      final bounds = findNode(dialog, (n) => n.props['maxWidth'] == 240)!;
+      expect(bounds.props['maxHeight'], 72);
+      final panel = findNode(bounds, (n) => n.props['color'] == '#445566')!;
+      expect(panel.props['borderRadius'], 13);
+      expect(panel.props['clip'], isTrue);
+      expect(panel.props['shadow']['color'], '#112233');
+      expect(panel.props['shadow']['blur'], 10);
+      final scroll = nodesOfType(panel, 'Scroll').single;
+      expect(findNode(scroll, (n) => n.props['padding'] == 11), isNotNull);
+      expect(
+        nodesOfType(scroll, 'Icon').single.props['codepoint'],
+        Icons.check.codePoint,
+      );
+      await _tapText(renderer, 'Second');
+      await _settle();
+      expect(log, ['selected 2']);
+      expect(nodesOfType(renderer.tree!, 'Dialog'), isEmpty);
+    });
+
     test('a choice closes it, calls the entry and then the menu', () async {
       final renderer = _mount(menu());
       await _tapId(renderer, 'menu');
@@ -174,12 +225,22 @@ void main() {
       );
       final chosen = showMenu<String>(
         context: context,
+        semanticLabel: 'Letters',
+        color: const Color(0xff123456),
+        menuPadding: const EdgeInsets.all(9),
+        constraints: const BoxConstraints(maxWidth: 190),
         items: const [
           PopupMenuItem(value: 'a', child: Text('Alpha')),
           PopupMenuItem(value: 'b', child: Text('Beta')),
         ],
       );
       await _settle();
+      final dialog = nodesOfType(renderer.tree!, 'Dialog').single;
+      expect(dialog.props['title'], 'Letters');
+      final bounds = findNode(dialog, (n) => n.props['maxWidth'] == 190)!;
+      final panel = findNode(bounds, (n) => n.props['color'] == '#123456')!;
+      expect(findNode(panel, (n) => n.props['padding'] == 9), isNotNull);
+      expect(nodesOfType(panel, 'Scroll'), isEmpty);
       await _tapText(renderer, 'Beta');
       expect(await chosen, 'b');
     });
