@@ -302,14 +302,17 @@ class AlertDialog extends Widget {
   final Widget? content;
   final List<Widget>? actions;
 
-  /// Accepted and not carried: the dialog's surface, insets and type are the
-  /// platform's own.
+  /// The platform draws the title with its own spacing and typography.
   final EdgeInsetsGeometry? titlePadding;
   final TextStyle? titleTextStyle;
+
+  /// Extra space inside the platform's dialog surface around the body.
   final EdgeInsetsGeometry? contentPadding;
   final TextStyle? contentTextStyle;
   final EdgeInsetsGeometry? actionsPadding;
   final MainAxisAlignment? actionsAlignment;
+
+  /// The platform supplies the dialog surface and outer insets.
   final Color? backgroundColor;
   final double? elevation;
   final EdgeInsets? insetPadding;
@@ -326,9 +329,18 @@ class AlertDialog extends Widget {
       owner,
       key: key,
       title: title,
-      top: icon,
+      top: icon == null || iconColor == null
+          ? icon
+          : IconTheme.merge(
+              data: IconThemeData(color: iconColor),
+              child: icon!,
+            ),
       content: content == null ? const [] : [content!],
+      contentPadding: contentPadding,
+      contentTextStyle: contentTextStyle,
       actions: actions ?? const [],
+      actionsAlignment: actionsAlignment,
+      actionsPadding: actionsPadding,
     );
   }
 }
@@ -746,8 +758,28 @@ WidgetNode _dialogNode(
   Widget? top,
   List<Widget> content = const [],
   List<Widget> actions = const [],
+  EdgeInsetsGeometry? contentPadding,
+  TextStyle? contentTextStyle,
+  MainAxisAlignment? actionsAlignment,
+  EdgeInsetsGeometry? actionsPadding,
 }) {
   final entry = owner._buildingOverlay;
+  final insets = actionsPadding?._resolved;
+  WidgetNode body(Widget child) {
+    final node = contentTextStyle == null
+        ? child._render(owner)
+        : _withTextStyle(owner, contentTextStyle, () => child._render(owner));
+    final padding = contentPadding?._resolved;
+    if (padding == null) return node;
+    return UIBuilder.padding(
+      left: padding.left,
+      top: padding.top,
+      right: padding.right,
+      bottom: padding.bottom,
+      child: node,
+    );
+  }
+
   final titleText = _stringOf(title, owner);
   // A dialog is as tall as what is in it: its content has no height to fill.
   return owner._withLayout(
@@ -758,8 +790,12 @@ WidgetNode _dialogNode(
         if (title != null && titleText == null)
           _renderChild(owner, title, 'title'),
         for (var i = 0; i < content.length; i++)
-          owner.inSlot('content$i', () => content[i]._render(owner)),
+          owner.inSlot('content$i', () => body(content[i])),
       ],
+      actionsAlignment: _mainAxis(actionsAlignment ?? MainAxisAlignment.end),
+      actionsPadding: insets == null
+          ? null
+          : (insets.left, insets.top, insets.right, insets.bottom),
       actions: owner.inSlot('actions', () => _renderAll(actions, owner)),
       dismissible: entry?.barrierDismissible ?? true,
       onDismiss: entry == null ? null : () => owner._dismiss(entry, null),

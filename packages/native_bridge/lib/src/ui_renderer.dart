@@ -2061,7 +2061,9 @@ class UIBuilder {
   /// A modal dialog over a scrim.
   ///
   /// [content] is laid out top to bottom under the [title]; [actions] - usually
-  /// buttons - sit in a row at the end. [onDismiss] runs for a tap on the
+  /// buttons - sit in a row aligned by [actionsAlignment]. [actionsPadding]
+  /// adds left, top, right and bottom space around that row.
+  /// [onDismiss] runs for a tap on the
   /// scrim, Escape on web and the platform back gesture, with nothing to say
   /// which; a dialog with neither [onDismiss] nor [dismissEventId], or with
   /// [dismissible] false, only closes through its actions.
@@ -2069,6 +2071,8 @@ class UIBuilder {
     String? title,
     List<WidgetNode> content = const [],
     List<WidgetNode> actions = const [],
+    String actionsAlignment = 'end',
+    (double, double, double, double)? actionsPadding,
     void Function()? onDismiss,
     String? dismissEventId,
     bool dismissible = true,
@@ -2084,9 +2088,30 @@ class UIBuilder {
     children: [
       column(crossAxisAlignment: 'stretch', children: content),
       if (actions.isNotEmpty)
-        row(mainAxisAlignment: 'end', spacing: 8, children: actions),
+        _dialogActions(actions, actionsAlignment, actionsPadding),
     ],
   );
+
+  static WidgetNode _dialogActions(
+    List<WidgetNode> actions,
+    String alignment,
+    (double, double, double, double)? insets,
+  ) {
+    final bar = row(
+      mainAxisAlignment: alignment,
+      spacing: 8,
+      children: actions,
+    );
+    if (insets == null) return bar;
+    final (left, top, right, bottom) = insets;
+    return padding(
+      left: left,
+      top: top,
+      right: right,
+      bottom: bottom,
+      child: bar,
+    );
+  }
 
   /// A modal sheet rising from the bottom edge, holding [content] top to
   /// bottom. Dismissed like [dialog], and by swiping it down where the platform

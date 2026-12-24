@@ -119,10 +119,6 @@ bool _checkProperties(_Owner owner, Widget widget) {
     case AlertDialog():
       check('AlertDialog.titlePadding', widget.titlePadding);
       check('AlertDialog.titleTextStyle', widget.titleTextStyle);
-      check('AlertDialog.contentPadding', widget.contentPadding);
-      check('AlertDialog.contentTextStyle', widget.contentTextStyle);
-      check('AlertDialog.actionsPadding', widget.actionsPadding);
-      check('AlertDialog.actionsAlignment', widget.actionsAlignment);
       check('AlertDialog.backgroundColor', widget.backgroundColor);
       check('AlertDialog.elevation', widget.elevation);
       check('AlertDialog.insetPadding', widget.insetPadding);
