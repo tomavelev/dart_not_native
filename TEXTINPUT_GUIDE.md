@@ -61,15 +61,44 @@ _name.text = 'Ada';        // set programmatically
 _name.clear();             // clear
 ```
 
-Setting `text` (or `clear()`) updates the native field even while it holds focus
-— the todo example clears the box the moment you add an item — while the user's
-own typing never triggers a re-render.
+Setting `text`, assigning a new `value`, or calling `clear()` updates the
+focused field. Ordinary typing updates the controller without asking the
+renderer to write the same text back. An app edit or a formatter correction
+increments the field's version so the renderer can distinguish the correction
+from an echo of earlier typing.
 
-That is a version counter: the controller bumps it when the *app* changes the
-text, never when the *user* types, and every rendered node carries it. A
-renderer re-applies the value only when the version moved, which is why typing
-quickly is never truncated by a re-render and an app-side `clear()` still
-reaches a focused field.
+### Selection and input formatters
+
+Assign `value` to replace text and move the caret together. Offsets count
+UTF-16 code units, like Dart's `String.length`.
+
+```dart
+final code = TextEditingController();
+code.value = const TextEditingValue(
+  text: '1234',
+  selection: TextSelection(baseOffset: 1, extentOffset: 3),
+);
+
+final field = TextFormField(
+  controller: code,
+  inputFormatters: [
+    FilteringTextInputFormatter.digitsOnly,
+    TextInputFormatter.withFunction(
+      (oldValue, next) => next.text.length <= 6 ? next : oldValue,
+    ),
+  ],
+);
+```
+
+Both `TextField` and `TextFormField` apply the list in order to user edits.
+Each formatter receives the same old value and the previous formatter's
+result. Programmatic assignments bypass formatting. A rejected edit restores
+the accepted value without repeating `onChanged`.
+
+Selection is reported with text edits. Moving only the caret in the platform
+editor may leave the controller's selection unchanged. Formatting waits for
+a committed edit when a renderer reports active composition. The browser
+sends the committed text at composition end.
 
 ### The keyboard's return key, and where the label sits
 

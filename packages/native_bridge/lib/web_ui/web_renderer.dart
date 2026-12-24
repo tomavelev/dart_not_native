@@ -3199,7 +3199,44 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
       final suffix = parts.root.querySelector('button[data-part="suffix"]');
       suffix?.addEventListener('click', ((web.Event _) => emit('suffix')).toJS);
 
-      input.addEventListener('input', ((web.Event _) => emit('change')).toJS);
+      void edited(web.Event _) {
+        final area = input.tagName.toLowerCase() == 'textarea';
+        final start = area
+            ? (input as web.HTMLTextAreaElement).selectionStart
+            : (input as web.HTMLInputElement).selectionStart;
+        final end = area
+            ? (input as web.HTMLTextAreaElement).selectionEnd
+            : (input as web.HTMLInputElement).selectionEnd;
+        final direction = area
+            ? (input as web.HTMLTextAreaElement).selectionDirection
+            : (input as web.HTMLInputElement).selectionDirection;
+        handleEvent('${eventId}_change', {
+          'value': value(),
+          'selectionBase': direction == 'backward' ? end : start,
+          'selectionExtent': direction == 'backward' ? start : end,
+        });
+      }
+
+      var composing = false;
+      input.addEventListener(
+        'compositionstart',
+        ((web.Event _) {
+          composing = true;
+        }).toJS,
+      );
+      input.addEventListener(
+        'compositionend',
+        ((web.Event event) {
+          composing = false;
+          edited(event);
+        }).toJS,
+      );
+      input.addEventListener(
+        'input',
+        ((web.Event event) {
+          if (!composing) edited(event);
+        }).toJS,
+      );
       input.addEventListener('focus', ((web.Event _) => emit('focus')).toJS);
       input.addEventListener('blur', ((web.Event _) => emit('blur')).toJS);
       final advances = p['textInputAction'] == 'next';
@@ -3878,9 +3915,30 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     final value = _optStr(p['initialValue']) ?? '';
     final version = '${p['valueVersion'] ?? ''}';
     if (initial ||
-        parts.root.getAttribute('data-value') != value ||
+        (version.isEmpty && parts.root.getAttribute('data-value') != value) ||
         parts.root.getAttribute('data-version') != version) {
       if (_inputValue(parts.input) != value) _setInputValue(parts.input, value);
+      final base = p['selectionBase'] as int?;
+      final extent = p['selectionExtent'] as int?;
+      if (base != null && extent != null) {
+        final start = base < extent ? base : extent;
+        final end = base < extent ? extent : base;
+        final direction = base < extent ? 'forward' : 'backward';
+        final input = parts.input;
+        if (input.tagName.toLowerCase() == 'textarea') {
+          (input as web.HTMLTextAreaElement).setSelectionRange(
+            start,
+            end,
+            direction,
+          );
+        } else {
+          (input as web.HTMLInputElement).setSelectionRange(
+            start,
+            end,
+            direction,
+          );
+        }
+      }
       parts.root.setAttribute('data-value', value);
       parts.root.setAttribute('data-version', version);
     }

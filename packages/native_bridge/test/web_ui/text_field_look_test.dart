@@ -30,6 +30,27 @@ void main() {
     return (root.querySelector('input')! as web.HTMLElement).style;
   }
 
+  test('versioned updates preserve newer typing and move the caret', () async {
+    await show({
+      'initialValue': '123',
+      'valueVersion': 0,
+      'selectionBase': 1,
+      'selectionExtent': 1,
+    });
+    final input = root.querySelector('input')! as web.HTMLInputElement;
+    expect(input.selectionStart, 1);
+    input.value = '1234';
+    await show({'initialValue': '12', 'valueVersion': 0});
+    expect(input.value, '1234');
+    await show({
+      'initialValue': '1234',
+      'valueVersion': 1,
+      'selectionBase': 2,
+      'selectionExtent': 2,
+    });
+    expect(input.selectionStart, 2);
+  });
+
   test('a field that says nothing has no inline look', () async {
     final style = await show({});
 

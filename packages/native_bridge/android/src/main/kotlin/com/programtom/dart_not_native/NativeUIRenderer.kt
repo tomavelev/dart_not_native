@@ -213,6 +213,14 @@ class NativeUIRenderer(
         )
     }
 
+    private var applyingEdit: EditText? = null
+
+    private fun applySelection(field: EditText, node: Map<*, *>) {
+        val base = (node["selectionBase"] as? Number)?.toInt() ?: return
+        val extent = (node["selectionExtent"] as? Number)?.toInt() ?: return
+        field.setSelection(base.coerceIn(0, field.length()), extent.coerceIn(0, field.length()))
+    }
+
     private var rootContainer: SlotHostLayout? = null
     private var channel: MethodChannel? = null
 
@@ -2534,9 +2542,15 @@ class NativeUIRenderer(
         val appChanged = (oldNode["valueVersion"] as? Number)?.toInt() !=
             (newNode["valueVersion"] as? Number)?.toInt()
         if (field.text?.toString() != value && (!field.isFocused || appChanged)) {
-            field.setText(value)
-            field.setSelection(value.length)
+            applyingEdit = field
+            try {
+                field.setText(value)
+                field.setSelection(field.length())
+            } finally {
+                applyingEdit = null
+            }
         }
+        if (appChanged) applySelection(field, newNode)
         // A focus ask usually arrives on a live field - a failed submit sending
         // the caret back to the first thing to fix - so it has to be answered
         // here as well as at build time, or the second failed submit (nothing
@@ -4549,6 +4563,7 @@ class NativeUIRenderer(
             // Names the field so its focus and caret can be restored to the view
             // the next render rebuilds in its place (see renderTree).
             field.tag = eventId
+            applySelection(field, node)
             applyFocusRequest(field, eventId, node)
             if (node["tappable"] == true || node["suffixTappable"] == true) {
                 watchFieldTaps(field, eventId, node)
@@ -4559,7 +4574,19 @@ class NativeUIRenderer(
                     // goes back to Dart. Dropping this (which the floating
                     // label work did, for two days) leaves a field that looks
                     // right, keeps its focus, and tells the app nothing.
-                    sendEvent("${eventId}_change", mapOf("value" to (s?.toString() ?: "")))
+                    if (applyingEdit === field || s == null) return
+                    val data = mutableMapOf<String, Any>(
+                        "value" to s.toString(),
+                        "selectionBase" to field.selectionStart,
+                        "selectionExtent" to field.selectionEnd
+                    )
+                    val start = android.view.inputmethod.BaseInputConnection.getComposingSpanStart(s)
+                    val end = android.view.inputmethod.BaseInputConnection.getComposingSpanEnd(s)
+                    if (start >= 0 && end > start) {
+                        data["composingStart"] = start
+                        data["composingEnd"] = end
+                    }
+                    sendEvent("${eventId}_change", data)
                 }
 
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit

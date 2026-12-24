@@ -98,6 +98,7 @@ part 'src/widgets/async.dart';
 part 'src/widgets/layout.dart';
 part 'src/widgets/text.dart';
 part 'src/widgets/buttons.dart';
+part 'src/widgets/editing.dart';
 part 'src/widgets/inputs.dart';
 part 'src/widgets/scrolling.dart';
 part 'src/widgets/navigation.dart';
@@ -1060,6 +1061,15 @@ class _Owner {
   /// taken to have ended without a word from the renderer.
   static const Duration _endGrace = Duration(milliseconds: 250);
 
+  // A formatter needs the previous edit even without an app controller.
+  final _formattedFields = <String, TextEditingController>{};
+  final _formattedUsed = <String>{};
+  TextEditingController _formattedController() {
+    final place = _positionId('TextField');
+    _formattedUsed.add(place);
+    return _formattedFields.putIfAbsent(place, TextEditingController.new);
+  }
+
   /// A [FocusNode] for each text field that was not given one, by its place
   /// in the tree, so the keyboard can be sent to a field nobody named.
   final Map<String, FocusNode> _fieldFocus = {};
@@ -1460,6 +1470,7 @@ class _Owner {
     _watchedThisPass = {};
     _scratchUsed = {};
     _scrollPositionsUsed = {};
+    _formattedUsed.clear();
     _fieldFocusUsed = {};
     _animationsUsed = {};
     _followedUsed = {};
@@ -1550,6 +1561,11 @@ class _Owner {
     _scrollPositions.removeWhere(
       (place, _) => !_scrollPositionsUsed.contains(place),
     );
+    _formattedFields.removeWhere((place, controller) {
+      if (_formattedUsed.contains(place)) return false;
+      controller.dispose();
+      return true;
+    });
     _fieldFocus.removeWhere((place, _) => !_fieldFocusUsed.contains(place));
     _followed.removeWhere((place, _) => !_followedUsed.contains(place));
     _animations.removeWhere((place, run) {

@@ -33,6 +33,29 @@ void main() {
     return tester.widget<TextField>(find.byType(TextField));
   }
 
+  testWidgets('versioned updates preserve newer typing and move the caret', (
+    tester,
+  ) async {
+    final field = await show(tester, {
+      'initialValue': '123',
+      'valueVersion': 0,
+      'selectionBase': 1,
+      'selectionExtent': 1,
+    });
+    final controller = field.controller!;
+    expect(controller.selection.baseOffset, 1);
+    await tester.enterText(find.byType(TextField), '1234');
+    await show(tester, {'initialValue': '12', 'valueVersion': 0});
+    expect(controller.text, '1234');
+    await show(tester, {
+      'initialValue': '1234',
+      'valueVersion': 1,
+      'selectionBase': 2,
+      'selectionExtent': 2,
+    });
+    expect(controller.selection.baseOffset, 2);
+  });
+
   testWidgets('a field that says nothing is the outlined box it was', (
     tester,
   ) async {

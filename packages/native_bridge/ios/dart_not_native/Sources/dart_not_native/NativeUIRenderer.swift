@@ -2122,6 +2122,7 @@ class NativeUIRenderer {
     if field.text != value, !field.isFirstResponder || appChanged {
       field.text = value
     }
+    if appChanged { applySelection(field, newNode) }
     // A focus ask usually arrives on a live field - a failed submit sending the
     // caret back to the first thing to fix - so it has to be answered here as
     // well as at build time, or the second failed submit (nothing else about
@@ -4244,6 +4245,7 @@ class NativeUIRenderer {
     let field = DnnTextField()
     field.placeholder = node["hint"] as? String ?? node["placeholder"] as? String
     field.text = node["initialValue"] as? String ?? ""
+    applySelection(field, node)
     field.isEnabled = !(node["enabled"] as? Bool == false)
     // The caret and the selection in the colour the node says.
     if node["cursorColor"] != nil {
@@ -7204,6 +7206,15 @@ class NativeUIRenderer {
     send(eventId: "\(eventId)_\(suffix)", data: data)
   }
 
+  private func applySelection(_ field: UITextField, _ node: [String: Any]) {
+    guard let base = node["selectionBase"] as? Int,
+          let extent = node["selectionExtent"] as? Int,
+          let start = field.position(from: field.beginningOfDocument, offset: min(base, extent)),
+          let end = field.position(from: field.beginningOfDocument, offset: max(base, extent))
+    else { return }
+    field.selectedTextRange = field.textRange(from: start, to: end)
+  }
+
   @objc private func textChanged(_ sender: UITextField) {
     sendFieldEvent(sender, suffix: "change")
   }
@@ -7265,7 +7276,19 @@ class NativeUIRenderer {
       let node = bindings[field.hash],
       let eventId = node["eventId"] as? String
     else { return }
-    send(eventId: "\(eventId)_\(suffix)", data: ["value": field.text ?? ""])
+    var data: [String: Any] = ["value": field.text ?? ""]
+    if suffix == "change" {
+      let origin = field.beginningOfDocument
+      if let range = field.selectedTextRange {
+        data["selectionBase"] = field.offset(from: origin, to: range.start)
+        data["selectionExtent"] = field.offset(from: origin, to: range.end)
+      }
+      if let range = field.markedTextRange {
+        data["composingStart"] = field.offset(from: origin, to: range.start)
+        data["composingEnd"] = field.offset(from: origin, to: range.end)
+      }
+    }
+    send(eventId: "\(eventId)_\(suffix)", data: data)
   }
 
   /// Sends the node's own event, its payload merged with [extra].

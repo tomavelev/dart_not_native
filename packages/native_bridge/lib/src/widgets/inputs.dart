@@ -17,28 +17,47 @@ part of '../../widgets.dart';
 /// change. Setting [text] also redraws the field it is attached to, so a
 /// `clear()` needs no `setState` around it.
 class TextEditingController extends ChangeNotifier {
-  TextEditingController({String? text}) : _text = text ?? '';
-  String _text;
+  TextEditingController({String? text})
+    : _value = TextEditingValue(text: text ?? '');
+  TextEditingController.fromValue(TextEditingValue? value)
+    : _value = value ?? TextEditingValue.empty;
+  TextEditingValue _value;
   int _version = 0;
   _Owner? _owner;
 
-  String get text => _text;
-  set text(String value) {
-    if (_text == value) return;
-    _text = value;
-    _version++;
-    notifyListeners();
-    _owner?._requestRebuild();
+  TextEditingValue get value => _value;
+  set value(TextEditingValue next) {
+    if (_value != next) _apply(next, writeBack: true);
   }
 
-  void clear() => text = '';
+  String get text => value.text;
+  set text(String text) => value = TextEditingValue(text: text);
+  TextSelection get selection => value.selection;
+  set selection(TextSelection next) {
+    if (next.end > text.length) {
+      throw RangeError.range(next.end, 0, text.length);
+    }
+    final range = value.composing;
+    value = value.copyWith(
+      selection: next,
+      composing: next.start >= range.start && next.end <= range.end
+          ? range
+          : TextRange.empty,
+    );
+  }
 
-  /// The field reporting the user's own typing; does not bump the version,
-  /// and does not redraw - the field already shows what was typed.
-  void _setFromUser(String value) {
-    if (_text == value) return;
-    _text = value;
-    notifyListeners();
+  void clear() => value = const TextEditingValue(
+    selection: TextSelection.collapsed(offset: 0),
+  );
+  void clearComposing() => value = value.copyWith(composing: TextRange.empty);
+
+  // Even a completely rejected edit needs a write back to the native field.
+  void _apply(TextEditingValue next, {required bool writeBack}) {
+    final changed = _value != next;
+    _value = next;
+    if (writeBack) _version++;
+    if (changed) notifyListeners();
+    if (writeBack) _owner?._requestRebuild();
   }
 
   @override
@@ -569,6 +588,7 @@ class TextField extends Widget {
   const TextField({
     super.key,
     this.controller,
+    this.inputFormatters,
     this.focusNode,
     this.decoration = const InputDecoration(),
     this.keyboardType,
@@ -599,6 +619,7 @@ class TextField extends Widget {
     this.onBlur,
   });
   final TextEditingController? controller;
+  final List<TextInputFormatter>? inputFormatters;
 
   /// Asks for the keyboard from the app's side - see [FocusNode].
   final FocusNode? focusNode;
@@ -725,7 +746,10 @@ class TextField extends Widget {
   @override
   WidgetNode _render(_Owner owner) {
     final bindings = EventBindings.required;
-    final controller = this.controller;
+    final formats = inputFormatters ?? const <TextInputFormatter>[];
+    final controller =
+        this.controller ??
+        (formats.isEmpty ? null : owner._formattedController());
     // Every field has a node, its own or one kept for its place, so that
     // `FocusScope.nextFocus` has somewhere to send the keyboard. Only a node
     // the app gave is told about focus and blur: that is an event per field
@@ -744,13 +768,23 @@ class TextField extends Widget {
     // version, so no forced re-render per keystroke); the field's own callback
     // still runs. The node carries the version, so a renderer can tell an
     // app-driven clear() from the user's own typing.
-    void Function(String)? handleChanged;
-    if (controller != null || onChanged != null) {
-      handleChanged = (value) {
-        controller?._setFromUser(value);
-        onChanged?.call(value);
-      };
+    void handleEdit(Map<String, dynamic> data) {
+      final incoming = TextEditingValue._event(data);
+      final previous = controller?.value ?? TextEditingValue.empty;
+      var next = incoming;
+      // Leave marked text alone until the input method commits it.
+      if (incoming.composing.isCollapsed &&
+          (incoming.text != previous.text || !previous.composing.isCollapsed)) {
+        for (final formatter in formats) {
+          next = formatter.formatEditUpdate(previous, next);
+        }
+      }
+      controller?._apply(next, writeBack: next != incoming);
+      if (controller == null || next.text != previous.text) {
+        onChanged?.call(next.text);
+      }
     }
+
     void Function(String)? handleSubmitted;
     if (onSubmitted != null || onEditingComplete != null) {
       handleSubmitted = (value) {
@@ -766,9 +800,11 @@ class TextField extends Widget {
     }
     final id = _idOf(key);
     final eventId = bindings.allocate(key: id);
+    if (controller != null || onChanged != null) {
+      bindings.on('${eventId}_change', handleEdit);
+    }
     bindings.onText(
       eventId,
-      onChanged: handleChanged,
       onSubmitted: handleSubmitted,
       onFocus: onFocus == null && given == null
           ? null
@@ -811,6 +847,10 @@ class TextField extends Widget {
         'enabled': enabled ?? decoration?.enabled ?? true,
         if (controller != null) 'initialValue': controller.text,
         if (controller != null) 'valueVersion': controller._version,
+        if (controller != null && controller.selection.isValid) ...{
+          'selectionBase': controller.selection.baseOffset,
+          'selectionExtent': controller.selection.extentOffset,
+        },
         if (autofocus) 'autofocus': true,
         // Version 0 is "never asked": a field holding a node nobody has
         // called yet must not take the keyboard on first render.
@@ -1108,6 +1148,7 @@ class TextFormField extends FormField<String> {
   const TextFormField({
     super.key,
     this.controller,
+    this.inputFormatters,
     String? initialValue,
     this.focusNode,
     this.decoration = const InputDecoration(),
@@ -1150,6 +1191,7 @@ class TextFormField extends FormField<String> {
        );
 
   final TextEditingController? controller;
+  final List<TextInputFormatter>? inputFormatters;
   final FocusNode? focusNode;
   final InputDecoration? decoration;
   final TextInputType? keyboardType;
@@ -1244,6 +1286,7 @@ class _TextFormFieldState extends FormFieldState<String> {
     return TextField(
       key: field.key is ValueKey ? field.key : null,
       controller: _controller,
+      inputFormatters: field.inputFormatters,
       focusNode: field.focusNode,
       decoration: errorText == null
           ? decoration
@@ -1370,7 +1413,7 @@ class _ModelTextFormFieldState extends State<ModelTextFormField> {
     // Push an external value change (e.g. FormModel.reset) into the native
     // field. Set quietly: this is the build the change would ask for.
     if (_field.value != _controller.text) {
-      _controller._text = _field.value;
+      _controller._value = TextEditingValue(text: _field.value);
       _controller._version++;
     }
     return TextField(

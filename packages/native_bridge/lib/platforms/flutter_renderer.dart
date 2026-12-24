@@ -169,12 +169,12 @@ class FlutterUIRenderer implements NativeUIRenderer, HasFrameProbe {
         // bumped controller version from a clear() after submitting, which the
         // user's own typing never does. A stale echo of the value the field
         // already holds is left alone so typing is never overwritten.
-        if (_appliedValues[eventId] != value ||
+        if ((version == null && _appliedValues[eventId] != value) ||
             _appliedVersions[eventId] != version) {
           _appliedValues[eventId] = value;
           _appliedVersions[eventId] = version;
-          if (controller != null && controller.text != value) {
-            controller.text = value;
+          if (controller != null) {
+            controller.value = _editingValue(node.props, value);
           }
         }
       }
@@ -1959,13 +1959,32 @@ class FlutterUIRenderer implements NativeUIRenderer, HasFrameProbe {
     });
   }
 
-  /// The controller for the field with [eventId], created on first use with
-  /// the value the tree last declared.
-  TextEditingController _controllerFor(String eventId, String value) =>
-      _controllers.putIfAbsent(
-        eventId,
-        () => TextEditingController(text: _appliedValues[eventId] ?? value),
-      );
+  static TextEditingValue _editingValue(
+    Map<String, dynamic> props,
+    String text,
+  ) {
+    final base = props['selectionBase'] as int?;
+    final extent = props['selectionExtent'] as int?;
+    if (base == null || extent == null) return TextEditingValue(text: text);
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection(
+        baseOffset: base.clamp(0, text.length),
+        extentOffset: extent.clamp(0, text.length),
+      ),
+    );
+  }
+
+  /// Create the controller on first use with the tree's initial value.
+  TextEditingController _controllerFor(
+    String eventId,
+    Map<String, dynamic> props,
+  ) => _controllers.putIfAbsent(
+    eventId,
+    () => TextEditingController.fromValue(
+      _editingValue(props, _optString(props['initialValue']) ?? ''),
+    ),
+  );
 
   // ---------------------------------------------------------------------------
   // Free-form composition
@@ -3197,10 +3216,8 @@ class _NodeTextFieldState extends State<_NodeTextField> {
     );
   }
 
-  TextEditingController get _controller => widget.renderer._controllerFor(
-    _eventId,
-    FlutterUIRenderer._optString(widget.props['initialValue']) ?? '',
-  );
+  TextEditingController get _controller =>
+      widget.renderer._controllerFor(_eventId, widget.props);
 
   @override
   void dispose() {
@@ -3315,8 +3332,18 @@ class _NodeTextFieldState extends State<_NodeTextField> {
         labelStyle: _textStyle(p['labelStyle']),
         helperStyle: _textStyle(p['helperStyle']),
       ),
-      onChanged: (value) =>
-          widget.renderer.handleEvent('${_eventId}_change', {'value': value}),
+      onChanged: (value) {
+        final edit = _controller.value;
+        widget.renderer.handleEvent('${_eventId}_change', {
+          'value': value,
+          'selectionBase': edit.selection.baseOffset,
+          'selectionExtent': edit.selection.extentOffset,
+          if (edit.composing.isValid) ...{
+            'composingStart': edit.composing.start,
+            'composingEnd': edit.composing.end,
+          },
+        });
+      },
       onSubmitted: (value) {
         widget.renderer.handleEvent('${_eventId}_submit', {'value': value});
         // The app hears the submit either way; what differs is where the caret
