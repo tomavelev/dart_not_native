@@ -56,7 +56,9 @@
                             "obscureText": false,
                             "enabled": true,
                             "initialValue": "",
-                            "valueVersion": 0,
+                            "valueVersion": 1,
+                            "selectionBase": 0,
+                            "selectionExtent": 0,
                             "maxLines": 1,
                             "textInputAction": "done"
                           },
