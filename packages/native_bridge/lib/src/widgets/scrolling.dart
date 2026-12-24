@@ -771,7 +771,8 @@ WidgetNode _scroller(
         : controller._viewport;
     controller._attach(
       owner,
-      viewport: reportedViewport ?? _mediaOf(owner).size.height,
+      viewport: reportedViewport ??
+          (vertical ? _mediaOf(owner).size.height : _mediaOf(owner).size.width),
     );
   }
   if (owner._hidden == 0) position._shown(owner);
@@ -1207,15 +1208,12 @@ class SliverGridDelegateWithMaxCrossAxisExtent extends SliverGridDelegate {
   final double? mainAxisExtent;
 }
 
-/// Children in equal cells, row by row: Flutter's `GridView`.
+/// Children in equal cells. A horizontal grid fills columns instead of rows.
 ///
-/// It scrolls, as Flutter's does - unless it is shrink-wrapped, told never to,
-/// or inside another vertical scroller, where it is laid out in full. Every
-/// cell is built; a grid long enough to need windowing is a list of rows.
-///
-/// A delegate that sizes columns by a maximum width has to know the grid's
-/// width, which is the renderer's to say: the grid is drawn once against the
-/// window's width and again when its own is reported - see [LayoutBuilder].
+/// Long builders with a known count build a window around the viewport.
+/// Short grids, reversed grids, and grids without a bounded, independently
+/// scrolling viewport lay out all their cells. The cross-axis size is
+/// estimated from the window until the renderer reports the grid's size.
 class GridView extends Widget {
   const GridView({
     super.key,
@@ -1291,8 +1289,7 @@ class GridView extends Widget {
        itemBuilder = null,
        itemCount = null;
 
-  /// Accepted for Flutter's signature: the grid node lays out rows of
-  /// columns, so a horizontal grid is drawn as a vertical one.
+  /// Horizontal grids fill each column from top to bottom.
   final Axis scrollDirection;
   final bool reverse;
   final ScrollController? controller;
@@ -1305,10 +1302,25 @@ class GridView extends Widget {
   final NullableIndexedWidgetBuilder? itemBuilder;
   final int? itemCount;
 
+  bool get _longBuilder =>
+      itemBuilder != null &&
+      (itemCount ?? 0) > ListView._measuredFrom &&
+      !shrinkWrap &&
+      !(physics?._never ?? false);
+
   @override
   WidgetNode _render(_Owner owner) {
+    if (scrollDirection == Axis.horizontal) {
+      return _HorizontalGrid(this)._render(owner);
+    }
+    final windowed =
+        _longBuilder &&
+        !reverse &&
+        owner._scrollDepth == 0 &&
+        !owner._unboundedHeight;
     final delegate = gridDelegate;
-    if (delegate is SliverGridDelegateWithFixedCrossAxisCount &&
+    if (!windowed &&
+        delegate is SliverGridDelegateWithFixedCrossAxisCount &&
         delegate.mainAxisExtent == null) {
       return _grid(
         owner,
@@ -1318,46 +1330,53 @@ class GridView extends Widget {
         aspectRatio: delegate.childAspectRatio,
       );
     }
-    // The columns, or the cells' shape, depend on the width: measure it.
     return LayoutBuilder(
       builder: (context, constraints) => _NodeWidget((owner) {
-        final outside = padding?._resolved;
-        final width = math.max(
-          0.0,
-          constraints.maxWidth - (outside?.horizontal ?? 0),
+        final layout = _GridGeometry(
+          gridDelegate,
+          constraints.maxWidth - (padding?.horizontal ?? 0),
         );
-        final int columns;
-        final double crossSpacing;
-        final double mainSpacing;
-        var ratio = 1.0;
-        double? cellHeight;
-        if (delegate is SliverGridDelegateWithMaxCrossAxisExtent) {
-          crossSpacing = delegate.crossAxisSpacing;
-          mainSpacing = delegate.mainAxisSpacing;
-          ratio = delegate.childAspectRatio;
-          cellHeight = delegate.mainAxisExtent;
-          // Flutter's own arithmetic for this delegate.
-          columns = math.max(
-            1,
-            (width / (delegate.maxCrossAxisExtent + crossSpacing)).ceil(),
-          );
-        } else {
-          final fixed = delegate as SliverGridDelegateWithFixedCrossAxisCount;
-          crossSpacing = fixed.crossAxisSpacing;
-          mainSpacing = fixed.mainAxisSpacing;
-          cellHeight = fixed.mainAxisExtent;
-          columns = fixed.crossAxisCount;
-        }
-        if (cellHeight != null && cellHeight > 0) {
-          final cellWidth = (width - crossSpacing * (columns - 1)) / columns;
-          ratio = cellWidth > 0 ? cellWidth / cellHeight : 1;
-        }
+        if (windowed && layout.main > 0) return _rows(owner, layout);
         return _grid(
           owner,
-          columns: columns,
-          crossAxisSpacing: crossSpacing,
-          mainAxisSpacing: mainSpacing,
-          aspectRatio: ratio,
+          columns: layout.count,
+          crossAxisSpacing: layout.crossGap,
+          mainAxisSpacing: layout.mainGap,
+          aspectRatio: layout.ratio,
+        );
+      }),
+    )._render(owner);
+  }
+
+  /// Each list entry contains one row. The last row has no gap after it.
+  WidgetNode _rows(_Owner owner, _GridGeometry layout) {
+    final count = itemCount!;
+    final rows = (count + layout.count - 1) ~/ layout.count;
+    final spaced = layout.mainGap > 0;
+    return ListView.builder(
+      key: key,
+      controller: controller,
+      physics: physics,
+      padding: padding,
+      itemCount: rows,
+      itemExtent: spaced ? null : layout.main,
+      itemExtentBuilder: spaced
+          ? (index, _) => index == rows - 1 ? layout.main : layout.stride
+          : null,
+      itemBuilder: (_, row) => _NodeWidget((owner) {
+        final start = row * layout.count;
+        final end = math.min(start + layout.count, count);
+        return UIBuilder.grid(
+          crossAxisCount: layout.count,
+          spacing: layout.crossGap,
+          childAspectRatio: layout.ratio,
+          children: [
+            for (var index = start; index < end; index++)
+              owner.inSlot(index, () {
+                final cell = itemBuilder!(owner._context(), index);
+                return cell?._render(owner) ?? UIBuilder.sizedBox();
+              }),
+          ],
         );
       }),
     )._render(owner);
@@ -1404,6 +1423,192 @@ class GridView extends Widget {
       );
     },
   );
+}
+
+/// Counts and sizes are relative to the scroll axis. For a horizontal
+/// grid, the cross extent is the height and the count is rows per column.
+class _GridGeometry {
+  _GridGeometry(SliverGridDelegate delegate, double available) {
+    final double? extent;
+    final double aspect;
+    if (delegate is SliverGridDelegateWithMaxCrossAxisExtent) {
+      crossGap = delegate.crossAxisSpacing;
+      mainGap = delegate.mainAxisSpacing;
+      count = math.max(
+        1,
+        (available / (delegate.maxCrossAxisExtent + crossGap)).ceil(),
+      );
+      extent = delegate.mainAxisExtent;
+      aspect = delegate.childAspectRatio;
+    } else {
+      final fixed = delegate as SliverGridDelegateWithFixedCrossAxisCount;
+      crossGap = fixed.crossAxisSpacing;
+      mainGap = fixed.mainAxisSpacing;
+      count = fixed.crossAxisCount;
+      extent = fixed.mainAxisExtent;
+      aspect = fixed.childAspectRatio;
+    }
+    cross = math.max(0.0, available - crossGap * (count - 1)) / count;
+    main = extent != null && extent > 0 ? extent : cross / aspect;
+    ratio = main > 0 && cross > 0 ? cross / main : aspect;
+  }
+  late final int count;
+  late final double crossGap, mainGap, cross, main, ratio;
+  double get stride => main + mainGap;
+}
+
+/// The list protocol is vertical. A horizontal grid uses a regular scroll
+/// view with spacers for columns outside the window.
+class _HorizontalGrid extends StatefulWidget {
+  _HorizontalGrid(this.grid) : super(key: grid.key);
+  final GridView grid;
+
+  @override
+  State<_HorizontalGrid> createState() => _HorizontalGridState();
+}
+
+class _HorizontalGridState extends State<_HorizontalGrid> {
+  Size? _size;
+  ScrollController? _position;
+  double _stride = 0;
+  int _start = 0, _end = 0, _columns = 0;
+
+  void _report(double width, double height) {
+    if (!mounted || width <= 0 || height <= 0) return;
+    final old = _size;
+    if (old != null &&
+        (old.width - width).abs() < 0.5 &&
+        (old.height - height).abs() < 0.5) {
+      return;
+    }
+    setState(() => _size = Size(width, height));
+  }
+
+  // Rebuild only near a window edge. Leave enough columns for a fling
+  // between the renderer's throttled position reports.
+  void _scroll() {
+    if (_stride <= 0 || !mounted) return;
+    final position = _position!;
+    final first =
+        math.max(
+          0.0,
+          position._offset - (widget.grid.padding?.horizontal ?? 0),
+        ) /
+        _stride;
+    final last = first + (_size?.width ?? position._viewport) / _stride;
+    if ((_start > 0 && first < _start + 4) ||
+        (_end < _columns && last > _end - 4)) {
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _position?.removeListener(_scroll);
+  }
+
+  @override
+  Widget build(BuildContext context) => _NodeWidget((owner) {
+    final grid = widget.grid;
+    final position = grid.controller ?? owner._scrollPosition();
+    if (!identical(_position, position)) {
+      _position?.removeListener(_scroll);
+      _position = position..addListener(_scroll);
+    }
+    final size = _size ?? _mediaOf(owner).size;
+    final layout = _GridGeometry(
+      grid.gridDelegate,
+      size.height - (grid.padding?.vertical ?? 0),
+    );
+    final builder = grid.itemBuilder;
+    final count = builder == null ? grid.children.length : grid.itemCount;
+    final limit = count ?? ListView._unboundedLimit;
+    _columns = (limit + layout.count - 1) ~/ layout.count;
+    _start = 0;
+    _end = _columns;
+    _stride = 0;
+    if (grid._longBuilder &&
+        !grid.reverse &&
+        !owner._unboundedWidth &&
+        layout.stride > 0) {
+      _stride = layout.stride;
+      final offset = math.max(
+        0.0,
+        position._offset - (grid.padding?.horizontal ?? 0),
+      );
+      final first = (offset / _stride).floor().clamp(0, _columns - 1);
+      _start = math.max(0, first - 10);
+      _end = math.min(_columns, first + (size.width / _stride).ceil() + 11);
+    }
+    return UIBuilder.box(
+      expand: grid.shrinkWrap ? 'height' : owner._expandBounded,
+      onSize: _report,
+      child: _scroller(
+        owner,
+        axis: Axis.horizontal,
+        controller: position,
+        reverse: grid.reverse,
+        physics: grid.physics,
+        padding: grid.padding,
+        shrinkWrap: grid.shrinkWrap,
+        id: _idOf(grid.key),
+        content: () {
+          final columns = <WidgetNode>[];
+          // The row supplies the gap beside each spacer.
+          WidgetNode spacer(int n) =>
+              UIBuilder.sizedBox(width: n * layout.stride - layout.mainGap);
+          if (_start > 0) columns.add(spacer(_start));
+          var done = false;
+          for (var col = _start; col < _end && !done; col++) {
+            final cells = <WidgetNode>[];
+            for (var row = 0; row < layout.count; row++) {
+              final index = col * layout.count + row;
+              if (index >= limit) break;
+              final cell = builder == null
+                  ? grid.children[index]
+                  : builder(owner._context(), index);
+              if (cell == null && count == null) {
+                done = true;
+                break;
+              }
+              cells.add(
+                UIBuilder.box(
+                  width: layout.main,
+                  height: layout.cross,
+                  child: cell == null
+                      ? null
+                      : owner.inSlot(
+                          index,
+                          () => owner._withLayout(
+                            () => cell._render(owner),
+                            unboundedWidth: false,
+                            unboundedHeight: false,
+                          ),
+                        ),
+                ),
+              );
+            }
+            if (cells.isNotEmpty) {
+              columns.add(
+                UIBuilder.column(
+                  mainAxisSize: 'min',
+                  spacing: layout.crossGap,
+                  children: cells,
+                ),
+              );
+            }
+          }
+          if (_end < _columns) columns.add(spacer(_columns - _end));
+          return UIBuilder.row(
+            mainAxisSize: 'min',
+            crossAxisAlignment: 'start',
+            spacing: layout.mainGap,
+            children: columns,
+          );
+        },
+      ),
+    );
+  });
 }
 
 /// Pull down to refresh: the scroller beneath gains the platform's gesture,
