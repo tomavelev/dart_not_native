@@ -44,6 +44,7 @@ on:
       - 'maestro/native/**'
       - 'pubspec.yaml'
       - '.github/workflows/native.yml'
+      - '.github/scripts/ios-result*.mjs'
   pull_request:
     paths:
       - 'packages/native_bridge/android/**'
@@ -57,6 +58,7 @@ on:
       - 'maestro/native/**'
       - 'pubspec.yaml'
       - '.github/workflows/native.yml'
+      - '.github/scripts/ios-result*.mjs'
   workflow_dispatch:
 
 
@@ -94,6 +96,8 @@ jobs:
         run: flutter build apk --debug
 
   ios-build:
+    # The Linux verifier below checks the actual compile steps and annotations.
+    continue-on-error: true
     name: iOS native compile
     # Fifteen is enough now that it only compiles. It needed thirty when it
     # also booted a simulator and drove the flows; that work is
@@ -115,3 +119,25 @@ jobs:
       # iOS half without needing a signing identity.
       - name: Build simulator app
         run: flutter build ios --simulator --debug --no-codesign
+
+  # Always check the actual steps. Job-level continue-on-error alone would
+  # hide real compile failures. This job is the required iOS verdict.
+  ios-result:
+    name: Verify iOS build result
+    needs: ios-build
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: node --test .github/scripts/ios-result.test.mjs
+      - name: Require a successful build or a confirmed runner shortage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/ios-result.mjs
