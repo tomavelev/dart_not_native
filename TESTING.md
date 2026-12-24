@@ -1,5 +1,39 @@
 # Testing
 
+## Local verification
+
+Run `./tool/verify.sh` from the checkout. It analyzes the app, bridge,
+companions and migration checker, runs the compatibility fixture, and tests
+the Flutter packages and example app. Analyzer warnings and errors fail the
+run. Informational lints are hidden. The VM suites use four workers and
+a fixed ordering seed. Camera, map and authentication tests use fixtures.
+
+Use `./tool/verify.sh --web` for the Chrome DOM suite alone or
+`./tool/verify.sh --all` for both. Browser tests may load external assets.
+Device tests and remote CI remain separate.
+
+Use the Flutter SDK version from `.github/workflows/ci.yml` with its Dart SDK.
+Verification uses existing package configurations and cached SDK artifacts.
+After cloning or changing dependencies, prepare them separately from the
+repository root with a populated cache.
+
+```bash
+for dir in . packages/native_bridge packages/dart_not_native_{bloc,local_auth,camera,maps}; do
+  (cd "$dir" && flutter pub get --offline) || exit 1
+done
+(cd tool/compatibility && dart pub get --offline)
+```
+
+If a package or SDK artifact is missing from the cache, fetch it separately
+before verification. Flutter writes build outputs and uses temporary files.
+The script does not install dependencies, stage files, commit or push.
+
+For repeated runs in an approval-based shell, use the same absolute path to
+the executable each time. Only save a rule for a checkout you trust. It also
+allows future changes to the script and tests to execute with that access.
+
+## Test layers
+
 The framework renders **native UI** - Android Views, iOS UIViews, real DOM -
 not a Flutter canvas. That shapes what each test layer can look at:
 
