@@ -98,6 +98,7 @@ part 'src/widgets/async.dart';
 part 'src/widgets/layout.dart';
 part 'src/widgets/text.dart';
 part 'src/widgets/buttons.dart';
+part 'src/widgets/diagnostics.dart';
 part 'src/widgets/editing.dart';
 part 'src/widgets/inputs.dart';
 part 'src/widgets/scrolling.dart';
@@ -695,6 +696,7 @@ class _Owner {
 
   final Widget root;
   final _WidgetHost host;
+  Set<String>? _warnedProperties;
   final Map<Object, State> _states = {};
   Set<Object> _activePass = {};
 

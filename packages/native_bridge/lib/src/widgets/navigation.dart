@@ -320,14 +320,17 @@ class AlertDialog extends Widget {
   final bool scrollable;
 
   @override
-  WidgetNode _render(_Owner owner) => _dialogNode(
-    owner,
-    key: key,
-    title: title,
-    top: icon,
-    content: content == null ? const [] : [content!],
-    actions: actions ?? const [],
-  );
+  WidgetNode _render(_Owner owner) {
+    assert(_checkProperties(owner, this));
+    return _dialogNode(
+      owner,
+      key: key,
+      title: title,
+      top: icon,
+      content: content == null ? const [] : [content!],
+      actions: actions ?? const [],
+    );
+  }
 }
 
 /// A dialog offering a list of choices.
@@ -347,12 +350,15 @@ class SimpleDialog extends Widget {
   final ShapeBorder? shape;
 
   @override
-  WidgetNode _render(_Owner owner) => _dialogNode(
-    owner,
-    key: key,
-    title: title,
-    content: children ?? const [],
-  );
+  WidgetNode _render(_Owner owner) {
+    assert(_checkProperties(owner, this));
+    return _dialogNode(
+      owner,
+      key: key,
+      title: title,
+      content: children ?? const [],
+    );
+  }
 }
 
 /// One choice of a [SimpleDialog].
@@ -665,6 +671,7 @@ class PopupMenuButton<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    assert(_checkProperties(_ownerOf(context), this));
     final open = enabled ? () => _open(context) : null;
     final child = this.child;
     if (child != null) {
@@ -2444,6 +2451,7 @@ class _MaterialAppState extends State<MaterialApp> {
 
   @override
   Widget build(BuildContext context) => _NodeWidget((owner) {
+    assert(_checkProperties(owner, widget));
     final nav = _nav;
     final router = widget.routerConfig;
     final Widget first;
@@ -2622,6 +2630,7 @@ class AppBar extends Widget implements PreferredSizeWidget {
 
   @override
   WidgetNode _render(_Owner owner) {
+    assert(_checkProperties(owner, this));
     final data = _themeOf(owner);
     final theme = data.appBarTheme;
     final (background, foreground) = _colors(data);
@@ -3162,6 +3171,7 @@ class Drawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    assert(_checkProperties(_ownerOf(context), this));
     final child = this.child ?? const SizedBox.shrink();
     final fill = backgroundColor;
     return fill == null ? child : ColoredBox(color: fill, child: child);
@@ -3335,21 +3345,24 @@ class BottomNavigationBar extends Widget {
   final bool? showUnselectedLabels;
 
   @override
-  WidgetNode _render(_Owner owner) => UIBuilder.bottomNavigation(
-    items: [
-      for (final item in items)
-        (
-          label: item.label ?? '',
-          icon: _glyph(item.icon),
-          selectedIcon: identical(item.activeIcon, item.icon)
-              ? null
-              : _maybeGlyph(item.activeIcon),
-        ),
-    ],
-    selectedIndex: currentIndex,
-    onChanged: onTap ?? (_) {},
-    id: _idOf(key),
-  );
+  WidgetNode _render(_Owner owner) {
+    assert(_checkProperties(owner, this));
+    return UIBuilder.bottomNavigation(
+      items: [
+        for (final item in items)
+          (
+            label: item.label ?? '',
+            icon: _glyph(item.icon),
+            selectedIcon: identical(item.activeIcon, item.icon)
+                ? null
+                : _maybeGlyph(item.activeIcon),
+          ),
+      ],
+      selectedIndex: currentIndex,
+      onChanged: onTap ?? (_) {},
+      id: _idOf(key),
+    );
+  }
 }
 
 /// One destination of a [NavigationRail].
@@ -4307,6 +4320,7 @@ class _PageViewState extends State<PageView> {
 
   @override
   Widget build(BuildContext context) => _NodeWidget((owner) {
+    assert(_checkProperties(owner, widget));
     final controller = _controller;
     final children = widget.children;
     final count = children?.length ?? widget.itemCount;

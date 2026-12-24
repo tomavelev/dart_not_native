@@ -252,3 +252,12 @@ Licensed under the [Apache License, Version 2.0](LICENSE). Commercial and
 closed-source use is allowed; redistribution carries the [NOTICE](NOTICE)
 file, which also lists the vendored fonts and CSS frameworks in `web_shell/`
 and their own licences.
+
+## Migration warnings
+
+Set `WidgetDiagnostics.onUnsupportedProperty = debugPrint;` before
+`runApp` to see which non-default options the renderer ignores. In builds
+with assertions enabled, each widget/property pair is reported once per
+app. Set it to null to turn warnings off. Diagnostics cover common field,
+menu, navigation, dialog and refresh options. They do not log values or
+change rendering.

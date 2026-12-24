@@ -1669,6 +1669,7 @@ class _RefreshIndicatorState extends State<RefreshIndicator> {
 
   @override
   Widget build(BuildContext context) {
+    assert(_checkProperties(_ownerOf(context), widget));
     _claimed = false;
     return _RefreshScope(state: this, child: widget.child);
   }

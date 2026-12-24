@@ -746,6 +746,7 @@ class TextField extends Widget {
   @override
   WidgetNode _render(_Owner owner) {
     final bindings = EventBindings.required;
+    assert(_checkProperties(owner, this));
     final formats = inputFormatters ?? const <TextInputFormatter>[];
     final controller =
         this.controller ??
@@ -1282,6 +1283,7 @@ class _TextFormFieldState extends FormFieldState<String> {
   @override
   Widget buildField(BuildContext context) {
     final field = _field;
+    assert(_checkProperties(_ownerOf(context), field));
     final decoration = field.decoration ?? const InputDecoration();
     return TextField(
       key: field.key is ValueKey ? field.key : null,
@@ -1546,16 +1548,19 @@ class DropdownButton<T> extends Widget {
   final EdgeInsetsGeometry? padding;
 
   @override
-  WidgetNode _render(_Owner owner) => _dropdown<T>(
-    owner,
-    items: items,
-    value: value,
-    onChanged: onChanged,
-    outlined: false,
-    expanded: isExpanded,
-    hint: _plainText(onChanged == null ? (disabledHint ?? hint) : hint, owner),
-    id: _idOf(key),
-  );
+  WidgetNode _render(_Owner owner) {
+    assert(_checkProperties(owner, this));
+    return _dropdown<T>(
+      owner,
+      items: items,
+      value: value,
+      onChanged: onChanged,
+      outlined: false,
+      expanded: isExpanded,
+      hint: _plainText(onChanged == null ? (disabledHint ?? hint) : hint, owner),
+      id: _idOf(key),
+    );
+  }
 }
 
 /// A [DropdownButton] that is a [FormField], with a decoration like a text
