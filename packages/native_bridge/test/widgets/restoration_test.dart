@@ -119,4 +119,44 @@ void main() {
     expect(app.hasText('home 0'), isTrue);
     app.app.unmount();
   });
+  test(
+    'a mounted editor keeps drafts separate across scopes and controllers',
+    () async {
+      final first = RestorationController();
+      final second = RestorationController();
+      final target = ValueNotifier((first, 'a'));
+      addTearDown(target.dispose);
+      final app = AppTester.widget(
+        MaterialApp(
+          home: ValueListenableBuilder<(RestorationController, String)>(
+            valueListenable: target,
+            builder: (_, current, _) => RestorationScope(
+              controller: current.$1,
+              restorationId: current.$2,
+              child: _Draft(current.$2),
+            ),
+          ),
+        ),
+      );
+      addTearDown(app.app.unmount);
+      await app.tap('increment');
+      await app.typeInto('input', 'draft A');
+      target.value = (first, 'b');
+      await pumpEventQueue();
+      expect(app.hasText('b 0'), isTrue);
+      expect(app.get('input').props['initialValue'] ?? '', '');
+      await app.typeInto('input', 'draft B');
+      target.value = (second, 'b');
+      await pumpEventQueue();
+      expect(second.encode(), isNot(contains('draft B')));
+      expect(app.get('input').props['initialValue'] ?? '', '');
+      target.value = (first, 'a');
+      await pumpEventQueue();
+      expect(app.hasText('a 1'), isTrue);
+      expect(app.get('input').props['initialValue'], 'draft A');
+      target.value = (first, 'b');
+      await pumpEventQueue();
+      expect(app.get('input').props['initialValue'], 'draft B');
+    },
+  );
 }

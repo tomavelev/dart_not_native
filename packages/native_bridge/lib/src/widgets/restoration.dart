@@ -123,6 +123,25 @@ class RestorationScope extends StatelessWidget {
 /// A value whose snapshot consists solely of JSON primitives.
 abstract class RestorableProperty<T> extends ValueNotifier<T> {
   RestorableProperty(super.value);
+
+  // Capture before the first restore, even when that bucket already has
+  // data. A mounted property can later move to a bucket with no saved value.
+  Object? _initial;
+  bool _captured = false;
+
+  void _restore(Map<String, Object?> values, String key) {
+    final first = !_captured;
+    if (first) {
+      _initial = toPrimitives();
+      _captured = true;
+    }
+    if (values.containsKey(key)) {
+      restoreFromPrimitives(values[key]);
+    } else if (!first) {
+      restoreFromPrimitives(_initial);
+    }
+  }
+
   Object? toPrimitives();
   void restoreFromPrimitives(Object? data);
 }
@@ -225,8 +244,7 @@ mixin RestorationMixin<T extends StatefulWidget> on State<T> {
       property.removeListener(save);
       store._active.remove(key);
     };
-    if (store._values.containsKey(key))
-      property.restoreFromPrimitives(store._values[key]);
+    property._restore(store._values, key);
     property.addListener(save);
     store._values[key] = property.toPrimitives();
   }
