@@ -177,7 +177,13 @@ class GoRoute extends RouteBase {
 }
 
 /// The widget a [Page] shows.
-Widget _pageChild(Page<dynamic> page) => switch (page) {
+Widget _pageChild(Page<dynamic> page) {
+  final child = _content(page);
+  final id = page.restorationId;
+  return id == null ? child : RestorationScope(restorationId: id, child: child);
+}
+
+Widget _content(Page<dynamic> page) => switch (page) {
   CustomTransitionPage(:final child) => child,
   MaterialPage(:final child) => child,
   _ => throw GoError(

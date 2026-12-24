@@ -51,7 +51,7 @@ library;
 // ignore_for_file: constant_identifier_names
 
 import 'dart:async';
-import 'dart:convert' show base64Encode;
+import 'dart:convert' show base64Encode, jsonDecode, jsonEncode;
 import 'dart:math' as math;
 
 import 'forms/form.dart' as forms;
@@ -99,6 +99,7 @@ part 'src/widgets/layout.dart';
 part 'src/widgets/text.dart';
 part 'src/widgets/buttons.dart';
 part 'src/widgets/diagnostics.dart';
+part 'src/widgets/restoration.dart';
 part 'src/widgets/editing.dart';
 part 'src/widgets/inputs.dart';
 part 'src/widgets/scrolling.dart';

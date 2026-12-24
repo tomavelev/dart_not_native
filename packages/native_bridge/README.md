@@ -261,3 +261,47 @@ with assertions enabled, each widget/property pair is reported once per
 app. Set it to null to turn warnings off. Diagnostics cover common field,
 menu, navigation, dialog and refresh options. They do not log values or
 change rendering.
+
+## Restoring drafts and named routes
+
+Create a `RestorationController()` or load a previous snapshot with
+`RestorationController.fromJson(saved)`. Pass it to
+`MaterialApp(restorationScopeId: 'notes', restorationController: store, ...)`.
+Use a stable scope per app and a unique restoration ID per state in that scope.
+Without an external controller, a scope keeps registered values only in memory.
+
+```dart
+class EditorState extends State<Editor> with RestorationMixin<Editor> {
+  final draft = RestorableTextEditingController();
+
+  @override
+  String get restorationId => 'draft';
+
+  @override
+  void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
+    registerForRestoration(draft, 'text');
+  }
+
+  @override
+  Widget build(BuildContext context) => TextField(controller: draft.value);
+
+  @override
+  void dispose() {
+    draft.dispose();
+    super.dispose();
+  }
+}
+```
+
+Save `store.encode()` to app storage at an appropriate checkpoint. The app
+chooses when to write and delete the snapshot. It is plain JSON, so avoid
+secrets, use separate storage keys per account and clear data at sign-out.
+Registered values survive removal from the tree. Use `RestorableInt`,
+`RestorableDouble`, `RestorableString`, or `RestorableBool` for scalar values.
+
+For `MaterialApp.routes`, opt in to `restoreNavigation: true` when creating
+and loading the controller. Valid path history up to the current page is
+restored unless the platform supplied a link. Saving stops at a route with
+arguments. Restoration stops at missing or guarded routes. Dialogs, anonymous
+pushes and GoRouter stacks are outside this snapshot. A GoRouter page's
+`restorationId` namespaces registered properties when the page is built.

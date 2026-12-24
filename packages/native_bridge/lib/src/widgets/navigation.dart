@@ -2224,6 +2224,8 @@ class MaterialApp extends StatefulWidget {
   const MaterialApp({
     super.key,
     this.navigatorKey,
+    this.restorationScopeId,
+    this.restorationController,
     this.scaffoldMessengerKey,
     this.home,
     this.routes,
@@ -2244,6 +2246,8 @@ class MaterialApp extends StatefulWidget {
   /// An app whose pages are decided by [routerConfig].
   const MaterialApp.router({
     super.key,
+    this.restorationScopeId,
+    this.restorationController,
     this.scaffoldMessengerKey,
     required RouterConfig this.routerConfig,
     this.builder,
@@ -2267,6 +2271,11 @@ class MaterialApp extends StatefulWidget {
   /// Accepted for Flutter's signature; `ScaffoldMessenger.of(context)` is the
   /// way to a snackbar here.
   final Key? scaffoldMessengerKey;
+
+  /// Namespace for registered properties. A controller supplied without a
+  /// name uses 'app'. Keep both stable for the lifetime of the app.
+  final String? restorationScopeId;
+  final RestorationController? restorationController;
   final Widget? home;
 
   /// The named routes: each a `(context) => Widget`, or a
@@ -2302,6 +2311,11 @@ class MaterialApp extends StatefulWidget {
 }
 
 class _MaterialAppState extends State<MaterialApp> {
+  late final _localRestoration = RestorationController();
+  String get _scopeId => widget.restorationScopeId ?? 'app';
+  RestorationController? get _restoration => widget.restorationController ??
+      (widget.restorationScopeId == null ? null : _localRestoration);
+
   NavigationApp? _nav;
   _Owner? _renderOwner;
 
@@ -2401,13 +2415,20 @@ class _MaterialAppState extends State<MaterialApp> {
                 '(context, params) => Widget.',
               );
             }
-            return page._render(owner);
+            final entry = owner._namedEntry;
+            if (entry == null || _restoration == null) return page._render(owner);
+            final index = _nav!.router.state.history.indexOf(entry);
+            return RestorationScope(
+              restorationId: jsonEncode([index, entry.path]),
+              child: page,
+            )._render(owner);
           });
         },
       );
     });
     final nav = builder.setInitialPath(widget.initialRoute ?? '/').build();
     nav.router.onRouteChange((event) {
+      _restoration?._saveRoutes(_scopeId, nav.router.state);
       // Before the rebuild, which is when the page that was popped goes.
       if (event.type == 'pop') _owner?._notifyRouterPagePopped(null);
       if (mounted) setState(() {});
@@ -2419,6 +2440,9 @@ class _MaterialAppState extends State<MaterialApp> {
         HistoryAdapter.platform ?? platform_binding.platformHistory();
     // Read before binding, which writes the first route over it.
     final asked = history.currentPath;
+    if (asked == null || asked.isEmpty) {
+      _restoration?._restoreRoutes(_scopeId, nav);
+    }
     nav.bindSystemBack(adapter: history);
     _nav = nav;
     // A reload, or a link straight to a page: that page, over the first
@@ -2519,6 +2543,14 @@ class _MaterialAppState extends State<MaterialApp> {
     );
     final theme = _theme(owner);
     if (theme != null) app = Theme(data: theme, child: app);
+    final restoration = _restoration;
+    if (restoration != null) {
+      app = RestorationScope(
+        restorationId: _scopeId,
+        controller: restoration,
+        child: app,
+      );
+    }
     return owner.inSlot('app', () => app._render(owner));
   });
 }
