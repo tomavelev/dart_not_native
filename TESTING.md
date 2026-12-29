@@ -116,21 +116,29 @@ behaviours the same way (the focus ask on both build and patch paths, the app
 bar's insets). A renderer that stops handling a type fails that test on any
 machine, instead of showing a placeholder on a device nobody is holding.
 
-Reading source is not compiling it, and compiling it is not running it. The
-`native.yml` lane compiles both natives when a path that can break them
-changes, and it built everything the iOS renderer gained on 2026-10-03.
-`tool/device_check.sh ios` then ran it on a simulator on 2026-10-09 and came
-back green - which says the examples draw, not that anyone has looked at them
-(`TODO.md` §6.1).
+### Local iOS check for every pull request
+
+Before merging, check out the latest PR commit on a Mac with Xcode and the
+iOS Simulator SDK. Prepare dependencies as above, then run from the root
+
+```bash
+./tool/verify.sh --ios
+```
+
+Record the commit and result in the review. Repeat after any new commit.
+This separate check builds the unsigned simulator app and checks its executable.
+It does not boot a simulator. For runtime coverage use `tool/device_check.sh ios`.
+GitHub runs Android only in the native workflow. A green PR still needs the
+local iOS result.
 
 ## What runs in CI, and when
 
-Two workflows, split by how long they take:
+The three verification workflows run as follows.
 
 | Workflow | Lanes | When |
 |---|---|---|
 | `ci.yml` | analyze, the three suites, Linux integration, web examples, benchmarks | every push and PR - about three minutes |
-| `native.yml` | Android and iOS compiles | when a path that can break them changes |
+| `native.yml` | Android compile | when a path that can break them changes |
 | `quality.yml` | secret scan, no signing identifiers, publishable | every push and PR - seconds |
 
 **Nothing in CI boots a device.** No simulator, no emulator, not even nightly.
