@@ -84,18 +84,18 @@ class AppTester {
 
   bool hasText(String content) => texts.contains(content);
 
-  /// Every event id referenced anywhere in the tree.
-  Set<String> get eventIds =>
-      nodes.map((n) => n.props['eventId']).whereType<String>().toSet();
+  /// Control events and box taps exposed by the current tree.
+  Set<String> get eventIds => {
+    for (final node in nodes)
+      for (final key in ['eventId', 'tapEventId'])
+        if (node.props[key] case final String id) id,
+  };
 
   /// Taps the node with [id], sending the event and payload a real renderer
   /// would send.
   Future<void> tap(String id) async {
     final node = get(id);
-    final eventId = node.props['eventId'];
-    if (eventId is! String) {
-      throw StateError('Node "$id" (${node.type}) has no eventId to fire');
-    }
+    final eventId = _eventId(node);
     final data = node.props['data'];
     await renderer.handleEvent(
       eventId,
@@ -106,7 +106,7 @@ class AppTester {
   /// Taps the first node wired to [eventId] - for nodes that carry no id.
   Future<void> tapEvent(String eventId) async {
     final node = nodes.firstWhere(
-      (n) => n.props['eventId'] == eventId,
+      (n) => n.props['eventId'] == eventId || n.props['tapEventId'] == eventId,
       orElse: () => throw StateError('No node fires "$eventId"'),
     );
     final data = node.props['data'];
@@ -135,8 +135,16 @@ class AppTester {
   Future<void> submit(String eventId, [String? value]) =>
       renderer.handleEvent('${eventId}_submit', {'value': value ?? ''});
 
-  /// The event id a node carries, for a node addressed by [id].
-  String eventIdOf(String id) => get(id).props['eventId'] as String;
+  String _eventId(WidgetNode node) {
+    final eventId = node.props['eventId'] ?? node.props['tapEventId'];
+    if (eventId is String) return eventId;
+    throw StateError(
+      'Node "${node.props['id']}" (${node.type}) has no eventId to fire',
+    );
+  }
+
+  /// The control event or box tap for the node addressed by [id].
+  String eventIdOf(String id) => _eventId(get(id));
 
   /// Types [value] into the text field with [id], whatever event id it was
   /// given - a widget-style field allocates its own.
