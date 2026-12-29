@@ -78,7 +78,11 @@ void main() {
     expect(plain, contains('node["suffixTappable"] == true'));
     expect(plain, contains('ViewCompat.removeAccessibilityAction'));
     expect(plain, contains('ViewCompat.addAccessibilityAction(field, label)'));
-    expect(plain, contains('view.isEnabled'));
+    // A parent can block input without disabling the editor itself.
+    expect(
+      plain,
+      contains('view.isEnabled && !NodeAccessibility.pointerIgnored(view)'),
+    );
     expect(plain, contains('sendEvent(id + "_suffix"'));
     final patch = handlerBody(path, 'private fun patchTextField(');
     expect(patch, contains('"suffixTooltip"'));

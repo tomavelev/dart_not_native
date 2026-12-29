@@ -4895,7 +4895,7 @@ class NativeUIRenderer(
             val id = node["eventId"] as? String
             if (suffix != null && node["suffixTappable"] == true && id != null && !label.isNullOrBlank()) {
                 suffixActions[field] = ViewCompat.addAccessibilityAction(field, label) { view, _ ->
-                    if (view.isEnabled) {
+                    if (view.isEnabled && !NodeAccessibility.pointerIgnored(view)) {
                         sendEvent(id + "_suffix", emptyMap())
                         true
                     } else false
