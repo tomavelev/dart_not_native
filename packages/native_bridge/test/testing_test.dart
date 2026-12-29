@@ -50,6 +50,22 @@ class _ScreenState extends State<_Screen> {
 }
 
 void main() {
+  test('keyed ListTile taps work by key and by event id', () async {
+    var taps = 0;
+    final app = AppTester.widget(
+      ListTile(
+        key: const ValueKey('zone'),
+        title: const Text('Europe/Sofia'),
+        onTap: () => taps++,
+      ),
+    );
+    final id = app.get('zone').props['tapEventId'] as String;
+    expect(app.eventIds, contains(id));
+    await app.tap('zone');
+    await app.tapEvent(app.get('zone').props['tapEventId'] as String);
+    expect(taps, 2);
+  });
+
   late AppTester tester;
 
   setUp(() => tester = AppTester.widget(const _Screen()));

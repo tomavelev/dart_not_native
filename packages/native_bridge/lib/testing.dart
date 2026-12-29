@@ -84,15 +84,18 @@ class AppTester {
 
   bool hasText(String content) => texts.contains(content);
 
-  /// Every event id referenced anywhere in the tree.
-  Set<String> get eventIds =>
-      nodes.map((n) => n.props['eventId']).whereType<String>().toSet();
+  /// Control events and box taps exposed by the current tree.
+  Set<String> get eventIds => {
+    for (final node in nodes)
+      for (final key in ['eventId', 'tapEventId'])
+        if (node.props[key] case final String id) id,
+  };
 
   /// Taps the node with [id], sending the event and payload a real renderer
   /// would send.
   Future<void> tap(String id) async {
     final node = get(id);
-    final eventId = node.props['eventId'];
+    final eventId = node.props['eventId'] ?? node.props['tapEventId'];
     if (eventId is! String) {
       throw StateError('Node "$id" (${node.type}) has no eventId to fire');
     }
@@ -106,7 +109,7 @@ class AppTester {
   /// Taps the first node wired to [eventId] - for nodes that carry no id.
   Future<void> tapEvent(String eventId) async {
     final node = nodes.firstWhere(
-      (n) => n.props['eventId'] == eventId,
+      (n) => n.props['eventId'] == eventId || n.props['tapEventId'] == eventId,
       orElse: () => throw StateError('No node fires "$eventId"'),
     );
     final data = node.props['data'];

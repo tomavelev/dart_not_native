@@ -1584,6 +1584,8 @@ travelling scroll.
   the class is the same, so a copy is replaced by changing the import.
   `AppTester.widget(const MyScreen())` is new, for
   `AppTester.mount(hostApp(...))`.
+- `AppTester.tap` now taps a keyed `ListTile` by its key. Both `tapEvent`
+  and `eventIds` also recognize the `tapEventId` used by tappable boxes.
 
 ### The iOS plugin is a Swift package too
 
