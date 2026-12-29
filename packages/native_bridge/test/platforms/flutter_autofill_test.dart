@@ -61,10 +61,13 @@ void main() {
               obscureText: true,
               autofillHints: const [d.AutofillHints.newPassword],
               decoration: d.InputDecoration(
-                suffixIcon: d.IconButton(
-                  tooltip: 'Show password',
-                  icon: const d.Icon(d.Icons.visibility),
-                  onPressed: () => taps++,
+                suffixIcon: d.Padding(
+                  padding: const d.EdgeInsets.all(4),
+                  child: d.IconButton(
+                    tooltip: 'Show password',
+                    icon: const d.Icon(d.Icons.visibility),
+                    onPressed: () => taps++,
+                  ),
                 ),
               ),
             ),

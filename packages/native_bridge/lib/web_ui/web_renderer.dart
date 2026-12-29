@@ -1292,6 +1292,8 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
 
   /// The look a field was last given, for one that redraws its outline as
   /// focus comes and goes.
+  // Keep the last unversioned value out of DOM attributes, including passwords.
+  final Expando<String> _fieldValues = Expando();
   final Expando<Map<String, dynamic>> _fieldLooks = Expando();
 
   /// [element]'s colour, size and weight from a style the tree gave it
@@ -3937,7 +3939,7 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
         ? '${p['valueVersion'] ?? ''}'
         : '${p['controllerId']}:${p['valueVersion']}';
     if (initial ||
-        (version.isEmpty && parts.root.getAttribute('data-value') != value) ||
+        (version.isEmpty && _fieldValues[parts.root] != value) ||
         parts.root.getAttribute('data-version') != version) {
       if (_inputValue(parts.input) != value) _setInputValue(parts.input, value);
       final base = p['selectionBase'] as int?;
@@ -3961,7 +3963,7 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
           );
         }
       }
-      parts.root.setAttribute('data-value', value);
+      _fieldValues[parts.root] = version.isEmpty ? value : null;
       parts.root.setAttribute('data-version', version);
     }
 

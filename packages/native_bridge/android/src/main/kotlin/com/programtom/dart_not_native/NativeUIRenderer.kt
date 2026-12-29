@@ -2507,6 +2507,8 @@ class NativeUIRenderer(
         // are set as the editor is built - changing them under a focused field
         // restarts its input connection - so a field that changes kind is
         // rebuilt. So is one whose touch handling changes.
+        // An omitted hint uses platform defaults, explicit null opts out.
+        if (oldNode.containsKey("autofillHints") != newNode.containsKey("autofillHints")) return false
         for (key in listOf(
             "keyboardType", "textCapitalization", "autocorrect", "enableSuggestions",
             "readOnly", "tappable", "suffixTappable", "autofillHints",

@@ -584,24 +584,23 @@ class InputDecoration {
   );
 }
 
-/// The glyph of a decoration's icon, and what tapping it does: the protocol
-/// carries a codepoint and a tap, so that is what is read out of the widget.
-(IconData?, VoidCallback?) _fieldIcon(Widget? widget) => switch (widget) {
-  Icon() => (widget.icon, null),
+/// Extract the glyph, action and accessible label through padding.
+(IconData?, VoidCallback?, String?) _fieldIcon(Widget? widget) => switch (widget) {
+  Icon() => (widget.icon, null, null),
   IconButton() => (
     widget.icon is Icon ? (widget.icon as Icon).icon : null,
-    widget.onPressed,
+    widget.onPressed, widget.tooltip,
   ),
   InkWell() => (
     widget.child is Icon ? (widget.child as Icon).icon : null,
-    widget.onTap,
+    widget.onTap, null,
   ),
   GestureDetector() => (
     widget.child is Icon ? (widget.child as Icon).icon : null,
-    widget.onTap,
+    widget.onTap, null,
   ),
   Padding() => _fieldIcon(widget.child),
-  _ => (null, null),
+  _ => (null, null, null),
 };
 
 /// A field of text: Flutter's `TextField`, drawn by the platform's own.
@@ -878,8 +877,8 @@ class TextField extends Widget {
     final tap = onTap;
     if (tap != null) bindings.onTap('${eventId}_tap', tap);
     final decoration = this.decoration;
-    final (prefix, _) = _fieldIcon(decoration?.prefixIcon);
-    final (suffix, suffixTap) = _fieldIcon(decoration?.suffixIcon);
+    final (prefix, _, _) = _fieldIcon(decoration?.prefixIcon);
+    final (suffix, suffixTap, suffixTooltip) = _fieldIcon(decoration?.suffixIcon);
     if (suffix != null && suffixTap != null) {
       bindings.onTap('${eventId}_suffix', suffixTap);
     }
@@ -929,8 +928,7 @@ class TextField extends Widget {
         if (prefix != null) 'prefixIcon': prefix.codePoint,
         if (suffix != null) 'suffixIcon': suffix.codePoint,
         if (suffix != null && suffixTap != null) 'suffixTappable': true,
-        if (decoration?.suffixIcon case IconButton(tooltip: final String tip))
-          'suffixTooltip': tip,
+        if (suffixTooltip != null) 'suffixTooltip': suffixTooltip,
         if (limitAfterFormatting)
           'counterMaxLength': limit
         else if (limit != null)
