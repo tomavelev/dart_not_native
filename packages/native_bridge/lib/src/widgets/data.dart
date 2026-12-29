@@ -1264,13 +1264,28 @@ class _ReorderableListViewState extends State<ReorderableListView> {
   /// How long - along the list - each row came out, by index, as the
   /// renderer reported: the size of the gap a row being moved needs.
   final Map<int, double> _lengths = {};
+  final Object _dragGroup = Object();
 
   @override
   Widget build(BuildContext context) {
     final widget = this.widget;
     final count = widget.children?.length ?? widget.itemCount!;
-    Widget rowAt(int index) =>
-        widget.children?[index] ?? widget.itemBuilder!(context, index);
+    Widget rowAt(int index) {
+      final child = widget.children?[index] ?? widget.itemBuilder!(context, index);
+      return _ReorderRow(
+        key: child.key,
+        index: index,
+        group: _dragGroup,
+        onReorder: widget._move,
+        onStart: widget.onReorderStart,
+        onEnd: widget.onReorderEnd,
+        vertical: widget.scrollDirection == Axis.vertical,
+        reverse: widget.reverse,
+        lengths: _lengths,
+        child: child,
+      );
+    }
+
     return ListView(
       padding: widget.padding,
       reverse: widget.reverse,
@@ -1280,19 +1295,7 @@ class _ReorderableListViewState extends State<ReorderableListView> {
       scrollDirection: widget.scrollDirection,
       children: [
         ?widget.header,
-        for (var index = 0; index < count; index++)
-          _ReorderRow(
-            key: rowAt(index).key,
-            index: index,
-            onReorder: widget._move,
-            onStart: widget.onReorderStart,
-            onEnd: widget.onReorderEnd,
-            vertical: widget.scrollDirection == Axis.vertical,
-            // Higher up the screen is the end of a reversed list.
-            reverse: widget.reverse,
-            lengths: _lengths,
-            child: rowAt(index),
-          ),
+        for (var index = 0; index < count; index++) rowAt(index),
         ?widget.footer,
       ],
     );
@@ -1305,6 +1308,7 @@ class _ReorderRow extends StatelessWidget {
   const _ReorderRow({
     super.key,
     required this.index,
+    required this.group,
     required this.onReorder,
     required this.child,
     required this.vertical,
@@ -1314,6 +1318,7 @@ class _ReorderRow extends StatelessWidget {
     this.onEnd,
   });
   final int index;
+  final Object group;
   final ReorderCallback onReorder;
   final void Function(int index)? onStart;
   final void Function(int index)? onEnd;
@@ -1326,13 +1331,17 @@ class _ReorderRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DragTarget<_Reordered>(
-    onWillAcceptWithDetails: (details) => details.data.index != index,
+    onWillAcceptWithDetails: (details) =>
+        identical(details.data.group, group) && details.data.index != index,
     onAcceptWithDetails: (details) {
       final from = details.data.index;
       onReorder(from, index);
     },
     builder: (context, candidates, rejected) {
-      final from = candidates.firstOrNull?.index;
+      final from = candidates
+          .where((row) => identical(row?.group, group))
+          .firstOrNull
+          ?.index;
       // Coming from before, the row lands after this one; from after, before
       // it - so the gap opens on that side.
       final after = from != null && from < index;
@@ -1345,7 +1354,7 @@ class _ReorderRow extends StatelessWidget {
         height: vertical ? (open ? length : 0) : null,
       );
       final row = Draggable<_Reordered>(
-        data: _Reordered(index),
+        data: _Reordered(group, index),
         feedback: const SizedBox.shrink(),
         onDragStarted: onStart == null ? null : () => onStart!(index),
         onDragEnd: onEnd == null ? null : (_) => onEnd!(index),
@@ -1393,7 +1402,8 @@ class _Measured extends Widget {
 
 /// What a row of a [ReorderableListView] carries while it is dragged.
 class _Reordered {
-  const _Reordered(this.index);
+  const _Reordered(this.group, this.index);
+  final Object group;
   final int index;
 }
 

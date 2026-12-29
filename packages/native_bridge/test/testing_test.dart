@@ -59,7 +59,9 @@ void main() {
         onTap: () => taps++,
       ),
     );
-    final id = app.get('zone').props['tapEventId'] as String;
+    addTearDown(app.app.unmount);
+    final id = app.eventIdOf('zone');
+    expect(id, app.get('zone').props['tapEventId']);
     expect(app.eventIds, contains(id));
     await app.tap('zone');
     await app.tapEvent(app.get('zone').props['tapEventId'] as String);

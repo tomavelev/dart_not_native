@@ -95,10 +95,7 @@ class AppTester {
   /// would send.
   Future<void> tap(String id) async {
     final node = get(id);
-    final eventId = node.props['eventId'] ?? node.props['tapEventId'];
-    if (eventId is! String) {
-      throw StateError('Node "$id" (${node.type}) has no eventId to fire');
-    }
+    final eventId = _eventId(node);
     final data = node.props['data'];
     await renderer.handleEvent(
       eventId,
@@ -138,8 +135,16 @@ class AppTester {
   Future<void> submit(String eventId, [String? value]) =>
       renderer.handleEvent('${eventId}_submit', {'value': value ?? ''});
 
-  /// The event id a node carries, for a node addressed by [id].
-  String eventIdOf(String id) => get(id).props['eventId'] as String;
+  String _eventId(WidgetNode node) {
+    final eventId = node.props['eventId'] ?? node.props['tapEventId'];
+    if (eventId is String) return eventId;
+    throw StateError(
+      'Node "${node.props['id']}" (${node.type}) has no eventId to fire',
+    );
+  }
+
+  /// The control event or box tap for the node addressed by [id].
+  String eventIdOf(String id) => _eventId(get(id));
 
   /// Types [value] into the text field with [id], whatever event id it was
   /// given - a widget-style field allocates its own.

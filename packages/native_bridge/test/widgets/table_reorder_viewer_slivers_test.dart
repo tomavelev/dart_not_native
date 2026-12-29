@@ -194,6 +194,45 @@ void main() {
       {'data': carried(app)[from].props['dragData']},
     );
 
+    test('a drop from a different list cannot reorder local rows', () async {
+      final app = AppTester.widget(
+        _app(
+          Column(
+            children: [
+              for (final count in [3, 1])
+                ReorderableListView.builder(
+                  shrinkWrap: true,
+                  itemCount: count,
+                  itemBuilder: (_, i) =>
+                      Text('row $i', key: ValueKey('$count-$i')),
+                  onReorderItem: (from, to) => heard.add('$from $to'),
+                ),
+            ],
+          ),
+        ),
+      );
+      addTearDown(app.app.unmount);
+      await drag(app, 2, 3);
+      expect(heard, isEmpty);
+      await drag(app, 2, 0);
+      expect(heard, ['2 0']);
+    });
+
+    test('a builder supplies the key and child in one call per row', () {
+      var builds = 0;
+      final app = AppTester.widget(
+        _app(
+          ReorderableListView.builder(
+            itemCount: 3,
+            itemBuilder: (_, i) => Text('row $i', key: ValueKey(builds++)),
+            onReorderItem: (_, _) {},
+          ),
+        ),
+      );
+      addTearDown(app.app.unmount);
+      expect(builds, 3);
+    });
+
     test('every row can be picked up, and takes a drop', () {
       final app = AppTester.widget(list());
 
