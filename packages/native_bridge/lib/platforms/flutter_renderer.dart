@@ -4582,12 +4582,9 @@ class NativeUIAppHostState extends State<NativeUIAppHost>
   // with no handler is otherwise reported as a failure.
   // ---------------------------------------------------------------------------
 
-  /// Sends [RendererEvents.viewport] once the size is known, and again when
-  /// anything it carries changes. Called from build, which a `MediaQuery`
-  /// change and a change of the host's own constraints both run.
-  void _reportViewport(BuildContext context, BoxConstraints constraints) {
+  /// Use the constraints from actual layout, never a speculative size query.
+  void _reportViewport(MediaQueryData media, BoxConstraints constraints) {
     if (!renderer.handles(RendererEvents.viewport)) return;
-    final media = MediaQuery.of(context);
     // The room the host was given, which inside another app's layout is not
     // the whole screen; the screen where the host is not bounded.
     final size = Size(
@@ -4609,12 +4606,8 @@ class NativeUIAppHostState extends State<NativeUIAppHost>
     };
     final signature = viewport.values.join('|');
     if (signature == _sentViewport) return;
-    // After the frame: the app re-renders in answer, and this is a build.
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || signature == _sentViewport) return;
-      _sentViewport = signature;
-      renderer.handleEvent(RendererEvents.viewport, viewport);
-    });
+    _sentViewport = signature;
+    renderer.handleEvent(RendererEvents.viewport, viewport);
   }
 
   /// Sends [RendererEvents.key] for a hardware key going down or coming up.
@@ -4688,12 +4681,65 @@ class NativeUIAppHostState extends State<NativeUIAppHost>
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      _reportViewport(context, constraints);
-      return KeyedSubtree(key: ObjectKey(renderer), child: renderer.build(context));
-    },
+  Widget build(BuildContext context) => _HostViewport(
+    key: ObjectKey(renderer),
+    media: MediaQuery.of(context),
+    onLayout: _reportViewport,
+    child: renderer.build(context),
   );
+}
+
+/// Forward intrinsic measurements to the hosted tree. A LayoutBuilder here
+/// would prevent parents such as AlertDialog from measuring their content.
+class _HostViewport extends SingleChildRenderObjectWidget {
+  const _HostViewport({
+    required super.key,
+    required this.media,
+    required this.onLayout,
+    required super.child,
+  });
+
+  final MediaQueryData media;
+  final void Function(MediaQueryData, BoxConstraints) onLayout;
+
+  @override
+  _RenderHostViewport createRenderObject(BuildContext context) =>
+      _RenderHostViewport(media, onLayout);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderHostViewport renderObject,
+  ) {
+    renderObject.media = media;
+  }
+}
+
+class _RenderHostViewport extends RenderProxyBox {
+  _RenderHostViewport(this._media, this.onLayout);
+
+  final void Function(MediaQueryData, BoxConstraints) onLayout;
+  MediaQueryData _media;
+  bool _scheduled = false;
+
+  set media(MediaQueryData value) {
+    if (_media == value) return;
+    _media = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    // A viewport event can trigger a rebuild. Send only the final constraints
+    // of this frame and discard callbacks for a host that has been replaced.
+    if (_scheduled) return;
+    _scheduled = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      if (attached) onLayout(_media, constraints);
+    });
+  }
 }
 
 /// A row that slides [child] left to reveal trailing action buttons: a partial
@@ -6579,6 +6625,9 @@ class _BackSwipeState extends State<_BackSwipe>
   /// swipe is under way.
   double? _moved;
 
+  // Measure during gesture callbacks so an idle page supports intrinsic sizing.
+  double _swipeWidth = 0;
+
   /// Whether a swipe let go far enough, and the page beneath is coming.
   bool _committed = false;
 
@@ -6675,10 +6724,12 @@ class _BackSwipeState extends State<_BackSwipe>
     super.dispose();
   }
 
-  void _letGo(double width, double speed) {
+  void _letGo(double speed) {
     final moved = _moved;
     final eventId = _eventId;
     if (moved == null || eventId == null) return;
+    // A resize can occur between the last drag update and release.
+    final width = _swipeWidth = context.size!.width;
     final leave = widget.beneath != null && (moved > width / 2 || speed > 500);
     final from = moved;
     final to = leave ? width : 0.0;
@@ -6714,116 +6765,112 @@ class _BackSwipeState extends State<_BackSwipe>
     final inward = rtl ? -1.0 : 1.0;
     final moved = _moved;
     final beneath = widget.beneath;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth.isFinite
-            ? constraints.maxWidth
-            : MediaQuery.sizeOf(context).width;
-        Offset pageAt() => Offset(inward * (_moved ?? 0), 0);
-        Offset beneathAt() =>
-            Offset(-inward * (width - (_moved ?? 0)) / 3, 0);
-        if (moved != null && beneath != null) {
-          _seekFlights(pageAt, beneathAt);
-        }
-        final along = width > 0 ? (moved ?? 0) / width : 0.0;
-        // A page in a frame moves by itself, the page beneath under it.
-        final inPage = _pagesMoving > 0;
-        return Stack(
-          fit: StackFit.passthrough,
-          clipBehavior: Clip.none,
-          children: [
-            // The page beneath, while a swipe shows it.
-            if (moved != null && beneath != null && !inPage)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: Transform.translate(
-                    offset: beneathAt(),
-                    child: _PageOf(
-                      page: _Heroes.beneath,
-                      child: Material(
-                        child: widget.renderer.buildNode(beneath, context),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            KeyedSubtree(
-              key: const ValueKey('page'),
+    final width = _swipeWidth;
+    Offset pageAt() => Offset(inward * (_moved ?? 0), 0);
+    Offset beneathAt() =>
+        Offset(-inward * (width - (_moved ?? 0)) / 3, 0);
+    if (moved != null && beneath != null) {
+      _seekFlights(pageAt, beneathAt);
+    }
+    final along = width > 0 ? (moved ?? 0) / width : 0.0;
+    // A page in a frame moves by itself, the page beneath under it.
+    final inPage = _pagesMoving > 0;
+    return Stack(
+      fit: StackFit.passthrough,
+      clipBehavior: Clip.none,
+      children: [
+        // The page beneath, while a swipe shows it.
+        if (moved != null && beneath != null && !inPage)
+          Positioned.fill(
+            child: IgnorePointer(
               child: Transform.translate(
-                offset: inPage ? Offset.zero : pageAt(),
-                // Always the same shape, so the page keeps its widgets
-                // whether or not it is moving.
-                child: DecoratedBox(
-                  decoration: moved == null || inPage
-                      ? const BoxDecoration()
-                      : const BoxDecoration(boxShadow: [_swipeShadow]),
-                  child: _SwipeScope(
-                    renderer: widget.renderer,
-                    pageAt: moved == null ? null : pageAt(),
-                    beneathAt: beneathAt(),
-                    beneath: beneath,
-                    host: this,
-                    child: widget.child,
+                offset: beneathAt(),
+                child: _PageOf(
+                  page: _Heroes.beneath,
+                  child: Material(
+                    child: widget.renderer.buildNode(beneath, context),
                   ),
                 ),
               ),
             ),
-            // A hero with the swipe, as far between its two places as the
-            // page has come: drawn at its size on the page beneath, and
-            // stretched to where it is.
-            if (moved != null)
-              for (final flight in _flights)
-                Positioned.fromRect(
-                  key: ValueKey<String>('hero ${flight.tag}'),
-                  rect: flight.at(along),
-                  child: IgnorePointer(
-                    child: ExcludeSemantics(
-                      child: flight.laidOut
-                          ? flight.child
-                          : FittedBox(
-                              fit: BoxFit.fill,
-                              child: SizedBox.fromSize(
-                                size: flight.to.size,
-                                child: flight.child,
-                              ),
-                            ),
-                    ),
-                  ),
-                ),
-            if (offered)
-              Positioned(
-                top: 0,
-                bottom: 0,
-                left: rtl ? null : 0,
-                right: rtl ? 0 : null,
-                width: 20,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onHorizontalDragStart: (_) {
-                    final id = widget.eventId;
-                    if (id == null || _committed) return;
-                    _eventId = id;
-                    setState(() => _moved = 0);
-                    widget.renderer.handleEvent(id, {'phase': 'start'});
-                  },
-                  onHorizontalDragUpdate: (details) {
-                    final now = _moved;
-                    if (now == null || _settle.isAnimating) return;
-                    setState(
-                      () => _moved = (now + details.delta.dx * inward).clamp(
-                        0,
-                        width,
-                      ),
-                    );
-                  },
-                  onHorizontalDragEnd: (details) =>
-                      _letGo(width, (details.primaryVelocity ?? 0) * inward),
-                  onHorizontalDragCancel: () => _letGo(width, 0),
+          ),
+        KeyedSubtree(
+          key: const ValueKey('page'),
+          child: Transform.translate(
+            offset: inPage ? Offset.zero : pageAt(),
+            // Always the same shape, so the page keeps its widgets
+            // whether or not it is moving.
+            child: DecoratedBox(
+              decoration: moved == null || inPage
+                  ? const BoxDecoration()
+                  : const BoxDecoration(boxShadow: [_swipeShadow]),
+              child: _SwipeScope(
+                renderer: widget.renderer,
+                pageAt: moved == null ? null : pageAt(),
+                beneathAt: beneathAt(),
+                beneath: beneath,
+                host: this,
+                child: widget.child,
+              ),
+            ),
+          ),
+        ),
+        // A hero with the swipe, as far between its two places as the
+        // page has come: drawn at its size on the page beneath, and
+        // stretched to where it is.
+        if (moved != null)
+          for (final flight in _flights)
+            Positioned.fromRect(
+              key: ValueKey<String>('hero ${flight.tag}'),
+              rect: flight.at(along),
+              child: IgnorePointer(
+                child: ExcludeSemantics(
+                  child: flight.laidOut
+                      ? flight.child
+                      : FittedBox(
+                          fit: BoxFit.fill,
+                          child: SizedBox.fromSize(
+                            size: flight.to.size,
+                            child: flight.child,
+                          ),
+                        ),
                 ),
               ),
-          ],
-        );
-      },
+            ),
+        if (offered)
+          Positioned(
+            top: 0,
+            bottom: 0,
+            left: rtl ? null : 0,
+            right: rtl ? 0 : null,
+            width: 20,
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragStart: (_) {
+                final id = widget.eventId;
+                if (id == null || _committed) return;
+                _swipeWidth = context.size!.width;
+                _eventId = id;
+                setState(() => _moved = 0);
+                widget.renderer.handleEvent(id, {'phase': 'start'});
+              },
+              onHorizontalDragUpdate: (details) {
+                final now = _moved;
+                if (now == null || _settle.isAnimating) return;
+                _swipeWidth = context.size!.width;
+                setState(
+                  () => _moved = (now + details.delta.dx * inward).clamp(
+                    0,
+                    _swipeWidth,
+                  ),
+                );
+              },
+              onHorizontalDragEnd: (details) =>
+                  _letGo((details.primaryVelocity ?? 0) * inward),
+              onHorizontalDragCancel: () => _letGo(0),
+            ),
+          ),
+      ],
     );
   }
 }
