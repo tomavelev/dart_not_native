@@ -2523,7 +2523,7 @@ class NativeUIRenderer(
         if (oldNode["cursorColor"] != newNode["cursorColor"]) tintCursor(field, newNode)
         // Only when one of them changed: this runs on every keystroke of a
         // bound field, and the value is the one prop that changes then.
-        if (listOf("helper", "prefixIcon", "suffixIcon", "maxLength", "textAlign")
+        if (listOf("helper", "prefixIcon", "suffixIcon", "maxLength", "counterMaxLength", "textAlign")
                 .any { oldNode[it] != newNode[it] }
         ) {
             styleField(newNode, layout, field)
@@ -4873,8 +4873,9 @@ class NativeUIRenderer(
 
         layout.helperText = node["helper"] as? String
         // Flutter shows the count under a field with a limit; so does this.
-        layout.isCounterEnabled = maxLength != null
-        layout.counterMaxLength = maxLength ?: -1
+        val counterLimit = (node["counterMaxLength"] as? Number)?.toInt() ?: maxLength
+        layout.isCounterEnabled = counterLimit != null
+        layout.counterMaxLength = counterLimit ?: -1
         // The glyphs are already drawn in the palette's colour; the layout's
         // own tint is the Material theme's, which is not the app's.
         layout.setStartIconTintList(ColorStateList.valueOf(tint))

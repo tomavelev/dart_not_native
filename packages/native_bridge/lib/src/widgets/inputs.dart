@@ -751,6 +751,11 @@ class TextField extends Widget {
     final bindings = EventBindings.required;
     assert(_checkProperties(owner, this));
     final formats = inputFormatters ?? const <TextInputFormatter>[];
+    // A renderer-side cap would discard part of a paste before a formatter
+    // can remove separators. Keep the counter but limit the final edit here.
+    final limit = maxLength;
+    final limitAfterFormatting =
+        formats.isNotEmpty && limit != null && limit > 0;
     final controller =
         this.controller ??
         (formats.isEmpty ? null : owner._formattedController());
@@ -781,6 +786,25 @@ class TextField extends Widget {
           (incoming.text != previous.text || !previous.composing.isCollapsed)) {
         for (final formatter in formats) {
           next = formatter.formatEditUpdate(previous, next);
+        }
+        if (limitAfterFormatting) {
+          final text = next.text.characters.take(limit).toString();
+          if (text.length < next.text.length &&
+              previous.composing.isCollapsed &&
+              previous.selection.isCollapsed &&
+              previous.text.characters.length == limit) {
+            // Reject an insertion at capacity instead of deleting the suffix.
+            next = previous;
+          } else if (text.length < next.text.length) {
+            final selection = next.selection;
+            next = TextEditingValue(
+              text: text,
+              selection: TextSelection(
+                baseOffset: math.min(selection.baseOffset, text.length),
+                extentOffset: math.min(selection.extentOffset, text.length),
+              ),
+            );
+          }
         }
       }
       controller?._apply(next, writeBack: next != incoming);
@@ -874,7 +898,10 @@ class TextField extends Widget {
         if (prefix != null) 'prefixIcon': prefix.codePoint,
         if (suffix != null) 'suffixIcon': suffix.codePoint,
         if (suffix != null && suffixTap != null) 'suffixTappable': true,
-        if (maxLength != null) 'maxLength': maxLength,
+        if (limitAfterFormatting)
+          'counterMaxLength': limit
+        else if (limit != null)
+          'maxLength': limit,
         if (textCapitalization != TextCapitalization.none)
           'textCapitalization': textCapitalization.name,
         if (align != null) 'textAlign': align,
