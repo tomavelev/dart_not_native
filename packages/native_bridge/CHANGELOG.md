@@ -6,6 +6,12 @@ root has the checklist and the tagging convention.
 
 ## Unreleased
 
+- Added `SegmentedButton`, `RadioGroup`, fractional box sizing, painted
+  accessibility regions, slider value descriptions and chip checkmark colors.
+- Added a state build hook for dependency tracking in the Riverpod companion.
+- Kept scaffold feedback below modal actions and allowed Flutter dialog
+  actions to stack at large text sizes.
+
 Everything since 0.1.0. The headline is that the native renderers stopped being
 code that had never run: both now draw the whole vocabulary on real hardware.
 The lanes that compile and test it run on every pull request; none of them

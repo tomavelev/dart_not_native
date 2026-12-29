@@ -45,9 +45,9 @@ Flutter app), which is the renderer the test suite covers most heavily.
 ## Status
 
 In one paragraph: **web and the Flutter renderer are tested; Android is run on
-a phone and an emulator, including three migrated production apps; the iOS
+a phone and an emulator, including three production apps and Emotional Tracker; the iOS
 renderer as it stands draws the examples on a simulator and has had none of
-the three apps on it; nothing is on pub.dev.**
+the three earlier apps on it. Emotional Tracker opened on an iPhone simulator. Nothing is on pub.dev.**
 [TODO.md](TODO.md) and [the changelog](packages/native_bridge/CHANGELOG.md)
 carry the detail, and this list is kept short so it does not drift out of step
 with them.
@@ -64,9 +64,10 @@ with them.
   drop, `CustomPaint`, `MediaQuery`/`LayoutBuilder`, implicit animations,
   tickers, right-to-left through `Directionality`, and all 8,825 Material
   icons. Each widget's doc comment says where it stops short of Flutter's.
-- **Companions for the two packages most apps route and hold state with** -
+- **Routing and state management** -
   `package:dart_not_native/router.dart` is go_router's API, and
   `packages/dart_not_native_bloc` is flutter_bloc's over pure `bloc`.
+  [dart_not_native_riverpod](packages/dart_not_native_riverpod/README.md) provides consumer widgets over Riverpod.
 - **A way to keep what only exists as a Flutter widget** - a `FlutterSlot`
   leaves a hole in the natively drawn screen for the engine underneath to
   paint an ad banner into. On the Android emulator an AdMob test banner
@@ -201,7 +202,7 @@ your screens  ──  package:dart_not_native/widgets.dart      Flutter's API, p
 
 | Target | Drawn by | Flutter engine | Evidence |
 |---|---|---|---|
-| **Android** | `NativeUIRenderer.kt`: Material and platform views | hosts Dart and plugins | a phone and an emulator; three migrated apps on the emulator |
+| **Android** | `NativeUIRenderer.kt`: Material and platform views | hosts Dart and plugins | a phone and an emulator; four app integrations on the emulator |
 | **iOS** | `NativeUIRenderer.swift`: UIKit | hosts Dart and plugins | simulator and iPad for the earlier vocabulary; **current Swift: the examples on a simulator, one screen of them looked at** |
 | **Web** | `WebUIRenderer`: DOM, styled by a CSS kit | none | browser test suite, markup goldens, Maestro flows |
 | **Any Flutter host** | `FlutterUIRenderer`: Flutter widgets | paints | widget tests; every example rendered and checked for overflow |
@@ -228,6 +229,7 @@ dart_not_native/
 │   │   ├── android/                 Kotlin renderer and plugin
 │   │   ├── ios/                     Swift renderer and plugin
 │   │   └── web_shell/               index.html, CSS, self-hosted fonts
+│   ├── dart_not_native_riverpod/    consumer widgets over Riverpod
 │   ├── dart_not_native_bloc/        flutter_bloc's widgets over pure bloc
 │   └── dart_not_native_local_auth/  BiometricsService on local_auth
 ├── lib/examples/apps/               twelve example apps, platform-neutral
@@ -337,8 +339,17 @@ components showcase. All are written against `widgets.dart`.
 flutter run -t lib/main_native_inbox.dart -d <device>
 ```
 
-The three migrated apps live in repositories of their own and are the larger
-worked examples; INTEGRATION.md §8 quotes from them.
+The migrated apps live in repositories of their own and are the larger
+worked examples. INTEGRATION.md §8 quotes from them.
+
+**Emotional Tracker** is the fourth integration, currently on a migration
+branch. On an Android emulator it saved check-ins from a custom-painted
+emotion wheel and displayed the results in history and charts. Its tests
+exercise the Flutter renderer in English and Bulgarian. It uses Riverpod,
+Drift, local notifications and file-based backup. Device testing of reminder
+delivery and file restore is still open. On the iPhone 17 simulator with
+iOS 27.3 the app built and displayed its check-in screen. The remaining iOS
+flows still need testing.
 
 ---
 
@@ -448,8 +459,8 @@ separate from the renderers, optional, and documented in
 ## Roadmap
 
 - ✅ Four renderers over one tree; native views patched, not rebuilt
-- ✅ A Flutter-shaped widget layer, with go_router and flutter_bloc companions
-- ✅ Three production apps migrated and run on an Android emulator
+- ✅ A Flutter-shaped widget layer, with go_router, flutter_bloc and Riverpod support
+- ✅ Three production apps and the Emotional Tracker migration branch run on an Android emulator
 - ✅ Storage, including secure storage on web with key rotation
 - ⏳ iOS: compile the current Swift, then run it
 - ⏳ Explicit animation (`AnimationController`) and page transitions an app designs

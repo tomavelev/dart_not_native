@@ -8,6 +8,7 @@ library;
 
 import 'package:dart_not_native/core.dart';
 import 'package:dart_not_native/web_ui/web_renderer.dart';
+import 'package:dart_not_native/widgets.dart' as n;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:web/web.dart' as web;
 
@@ -44,6 +45,33 @@ void main() {
     'height': 60.0,
     'id': ?id,
     ...props,
+  });
+
+  test('fractional boxes align a scaled child inside a tight parent', () async {
+    final app = n.hostApp(const n.SizedBox(
+      width: 200,
+      height: 100,
+      child: n.FractionallySizedBox(
+        key: n.ValueKey('bar'),
+        alignment: n.Alignment.bottomRight,
+        widthFactor: .25,
+        heightFactor: .5,
+        child: n.Text('bar'),
+      ),
+    ))..mount(renderer);
+    addTearDown(app.unmount);
+    await renderer.render(app.build());
+    // Supply the box grid rule normally provided by the app stylesheet.
+    final elements = root.querySelectorAll('[data-type="Box"]');
+    for (var i = 0; i < elements.length; i++) {
+      (elements.item(i)! as web.HTMLElement).style.display = 'grid';
+    }
+    final parent = root.firstElementChild!.getBoundingClientRect();
+    final bar = root.querySelector('#bar')!.getBoundingClientRect();
+    expect(bar.width, 50);
+    expect(bar.height, 50);
+    expect(bar.right, parent.right);
+    expect(bar.bottom, parent.bottom);
   });
 
   group('size and space', () {

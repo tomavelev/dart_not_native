@@ -348,6 +348,43 @@ class Align extends Widget {
   }
 }
 
+/// Sizes the child from the available space on each bounded axis.
+/// A missing factor lets the child choose its size on that axis.
+class FractionallySizedBox extends Widget {
+  const FractionallySizedBox({
+    super.key,
+    this.widthFactor,
+    this.heightFactor,
+    this.alignment = Alignment.center,
+    this.child,
+  }) : assert(widthFactor == null || widthFactor >= 0),
+       assert(heightFactor == null || heightFactor >= 0);
+  final double? widthFactor, heightFactor;
+  final AlignmentGeometry alignment;
+  final Widget? child;
+
+  @override
+  WidgetNode _render(_Owner owner) {
+    final position = alignment._resolved._xy;
+    // Native and DOM renderers size the box itself by the factors. Place it
+    // inside an aligned frame so the remaining space belongs to its parent.
+    return UIBuilder.box(
+      alignment: position,
+      child: _withProps(
+        UIBuilder.box(
+          id: _idOf(key),
+          child: child == null ? null : _renderChild(owner, child!),
+        ),
+        {
+          'widthFactor': ?widthFactor,
+          'heightFactor': ?heightFactor,
+          'fractionAlignment': position,
+        },
+      ),
+    );
+  }
+}
+
 class Padding extends Widget {
   const Padding({super.key, required this.padding, this.child});
   final EdgeInsetsGeometry padding;

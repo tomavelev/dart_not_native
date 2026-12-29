@@ -3702,6 +3702,12 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
 
   /// The props a range input draws from, on build and on patch.
   void _applySliderProps(web.HTMLInputElement slider, Map<String, dynamic> p) {
+    final spoken = p['semanticValue'];
+    if (spoken is String) {
+      slider.setAttribute('aria-valuetext', spoken);
+    } else {
+      slider.removeAttribute('aria-valuetext');
+    }
     final min = _num(p['min']) ?? 0;
     final max = _num(p['max']) ?? 1;
     final divisions = _num(p['divisions']);
@@ -4481,8 +4487,10 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
       '--dnn-my',
       fillHeight && margin != null ? '${margin.$2 + margin.$4}px' : null,
     );
-    put('width', px(width));
-    put('height', px(height));
+    final wf = _num(p['widthFactor']);
+    final hf = _num(p['heightFactor']);
+    put('width', wf == null ? px(width) : '${wf * 100}%');
+    put('height', hf == null ? px(height) : '${hf * 100}%');
     put('min-width', px(p['minWidth']));
     put('max-width', px(p['maxWidth']));
     put('min-height', px(p['minHeight']));

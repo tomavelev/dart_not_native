@@ -136,6 +136,8 @@ internal data class BoxStyle(
     val expandWidth: Boolean = false,
     val expandHeight: Boolean = false,
     val aspectRatio: Float? = null,
+    val widthFactor: Float? = null,
+    val heightFactor: Float? = null,
     /** Left, top, right, bottom. */
     val padding: List<Int> = NO_EDGES,
     val margin: List<Int> = NO_EDGES,
@@ -179,7 +181,8 @@ internal data class BoxStyle(
             minWidth == other.minWidth && maxWidth == other.maxWidth &&
             minHeight == other.minHeight && maxHeight == other.maxHeight &&
             expandWidth == other.expandWidth && expandHeight == other.expandHeight &&
-            aspectRatio == other.aspectRatio && padding == other.padding &&
+            aspectRatio == other.aspectRatio &&
+            widthFactor == other.widthFactor && heightFactor == other.heightFactor && padding == other.padding &&
             margin == other.margin && alignX == other.alignX && alignY == other.alignY &&
             borderWidth == other.borderWidth
 }
@@ -731,6 +734,11 @@ internal open class BoxLayout(context: Context, private val host: ViewHost) :
 
         var w = axis(s.width, s.expandWidth, wMode, availW)?.let(::boundW)
         var h = axis(s.height, s.expandHeight, hMode, availH)?.let(::boundH)
+
+        // Resolve fractions against the incoming offer before measuring
+        // children. An unbounded axis still hugs its contents.
+        if (availW != UNBOUNDED && s.widthFactor != null) w = boundW((availW * s.widthFactor).roundToInt())
+        if (availH != UNBOUNDED && s.heightFactor != null) h = boundH((availH * s.heightFactor).roundToInt())
 
         // An aspect ratio derives the free axis from the settled one; with
         // neither settled it takes the width on offer, as Flutter's does.

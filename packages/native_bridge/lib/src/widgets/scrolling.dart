@@ -2115,8 +2115,8 @@ class RadioListTile<T> extends StatelessWidget {
   const RadioListTile({
     super.key,
     required this.value,
-    required this.groupValue,
-    required this.onChanged,
+    this.groupValue,
+    this.onChanged,
     this.toggleable = false,
     this.title,
     this.subtitle,
@@ -2146,7 +2146,9 @@ class RadioListTile<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final changed = onChanged;
+    final group = _radioGroup<T>(_ownerOf(context));
+    final changed = group == null ? onChanged : group.onChanged;
+    final groupValue = group == null ? this.groupValue : group.groupValue;
     final control = Radio<T>(
       key: key is ValueKey ? key : null,
       value: value,
@@ -2174,4 +2176,27 @@ class RadioListTile<T> extends StatelessWidget {
           : () => changed(toggleable && value == groupValue ? null : value),
     );
   }
+}
+
+// A RadioGroup<int> is also a RadioGroup<num> in Dart, but its callback
+// cannot accept a double. Only bind controls of the exact same value type.
+RadioGroup<T>? _radioGroup<T>(_Owner owner) {
+  for (var scope = owner._scope; scope != null; scope = scope.parent) {
+    final group = scope.inherited;
+    if (group is RadioGroup<T> && group._valueType == T) return group;
+  }
+  return null;
+}
+
+/// Shares a selection and callback among descendant [Radio]s and [RadioListTile]s of type T.
+class RadioGroup<T> extends InheritedWidget {
+  const RadioGroup({
+    super.key,
+    required super.child,
+    this.groupValue,
+    required this.onChanged,
+  });
+  Type get _valueType => T;
+  final T? groupValue;
+  final ValueChanged<T?> onChanged;
 }

@@ -550,6 +550,9 @@ abstract class State<T extends StatefulWidget> {
     _owner?._requestRebuild();
   }
 
+  /// Lifecycle hook for adapters that track dependencies during build.
+  Widget buildWithContext(BuildContext context) => build(context);
+
   Widget build(BuildContext context);
 }
 
@@ -1530,7 +1533,10 @@ class _Owner {
       final action = snackBar.action;
       final content = snackBar.content;
       final shape = snackBar.shape;
-      overlays.add(
+      // The messenger belongs to the underlying scaffold. Modal sheets
+      // and dialogs must remain above it so their actions stay reachable.
+      overlays.insert(
+        0,
         UIBuilder.snackbar(
           id: 'snackbar_$_snackBarSeq',
           message: _plainText(content, this) ?? '',
@@ -1853,7 +1859,7 @@ class _Owner {
             : '$key:${widget.runtimeType}',
         () => _followingScroll(
           this,
-          () => _handOn(widget, state!.build(context))._render(this),
+          () => _handOn(widget, state!.buildWithContext(context))._render(this),
         ),
       );
     } finally {

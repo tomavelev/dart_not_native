@@ -1,6 +1,6 @@
 name: CI
 
-# The lanes that are quick enough to wait for: analyze, the three test suites,
+# The lanes that are quick enough to wait for: analyze, the test suites,
 # integration on the Linux desktop host, the web examples and the benchmarks.
 # Together they take about three minutes.
 #
@@ -46,12 +46,13 @@ jobs:
           flutter pub get
           (cd packages/native_bridge && flutter pub get)
           (cd packages/dart_not_native_bloc && flutter pub get)
+          (cd packages/dart_not_native_riverpod && flutter pub get)
 
       # The shipping libraries carry pre-existing style infos; gate on real
       # problems (errors and warnings) so a regression fails the build without
       # the lint backlog making it permanently red.
       - name: Analyze
-        run: flutter analyze --no-fatal-infos lib packages/native_bridge/lib packages/dart_not_native_bloc/lib
+        run: flutter analyze --no-fatal-infos lib packages/native_bridge/lib packages/dart_not_native_bloc/lib packages/dart_not_native_riverpod/lib
 
       - name: Framework unit + Flutter-renderer tests
         working-directory: packages/native_bridge
@@ -59,6 +60,10 @@ jobs:
 
       - name: Bloc widgets tests
         working-directory: packages/dart_not_native_bloc
+        run: flutter test
+
+      - name: Riverpod widgets tests
+        working-directory: packages/dart_not_native_riverpod
         run: flutter test
 
       - name: Example, golden and Flutter-render tests

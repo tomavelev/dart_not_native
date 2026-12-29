@@ -1687,6 +1687,7 @@ class DividerThemeData {
 class ThemeData {
   /// Builds a theme, deriving whatever is not given.
   factory ThemeData({
+    TargetPlatform? platform,
     ColorScheme? colorScheme,
     Color? colorSchemeSeed,
     Brightness? brightness,
@@ -1722,6 +1723,7 @@ class ThemeData {
         );
     final isDark = scheme.brightness == Brightness.dark;
     return ThemeData._(
+      platform: platform ?? defaultTargetPlatform,
       colorScheme: scheme,
       useMaterial3: useMaterial3 ?? true,
       extensions: {
@@ -1809,6 +1811,7 @@ class ThemeData {
   }
 
   ThemeData._({
+    required this.platform,
     required this.colorScheme,
     required this.useMaterial3,
     required this.extensions,
@@ -1832,6 +1835,7 @@ class ThemeData {
   }) : _appTheme = appTheme,
        _appThemeDark = appThemeDark;
 
+  final TargetPlatform platform;
   final ColorScheme colorScheme;
 
   /// True unless the app says otherwise, as in Flutter. What it decides here
@@ -1878,6 +1882,7 @@ class ThemeData {
   T? extension<T>() => extensions[T] as T?;
 
   ThemeData _withAppTheme(AppTheme theme, bool dark) => ThemeData._(
+    platform: platform,
     colorScheme: colorScheme,
     useMaterial3: useMaterial3,
     extensions: extensions,
@@ -1906,6 +1911,7 @@ class ThemeData {
   /// were derived from the old one (the scaffold background, the text
   /// colours) stay as they were unless they are passed too, as in Flutter.
   ThemeData copyWith({
+    TargetPlatform? platform,
     ColorScheme? colorScheme,
     Brightness? brightness,
     bool? useMaterial3,
@@ -1926,6 +1932,7 @@ class ThemeData {
     VisualDensity? visualDensity,
     Object? inputDecorationTheme,
   }) => ThemeData._(
+    platform: platform ?? this.platform,
     colorScheme: (colorScheme ?? this.colorScheme).copyWith(
       brightness: brightness,
     ),
@@ -2031,6 +2038,7 @@ class ThemeData {
   @override
   bool operator ==(Object other) =>
       other is ThemeData &&
+      other.platform == platform &&
       other.colorScheme == colorScheme &&
       other.textTheme == textTheme &&
       other.primaryColor == primaryColor &&
@@ -2058,6 +2066,7 @@ class ThemeData {
 
   @override
   int get hashCode => Object.hash(
+    platform,
     colorScheme,
     textTheme,
     primaryColor,

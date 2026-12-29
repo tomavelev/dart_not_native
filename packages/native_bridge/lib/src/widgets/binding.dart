@@ -1,5 +1,11 @@
 part of '../../widgets.dart';
 
+/// The platform whose UI conventions the current theme follows.
+enum TargetPlatform { android, fuchsia, iOS, linux, macOS, windows }
+
+TargetPlatform get defaultTargetPlatform =>
+    TargetPlatform.values.byName(platform_binding.platformName());
+
 // ---------------------------------------------------------------------------
 // The binding: what the platform tells the app without being asked - its
 // size, its keys, its lifecycle - and the things built directly on that.
@@ -501,7 +507,9 @@ class _LayoutBuilderState extends State<LayoutBuilder> {
 
   @override
   Widget build(BuildContext context) => _NodeWidget((owner) {
-    final scrolling = owner._scrollDepth > 0;
+    // A sized ancestor (including AspectRatio) bounds the height again
+    // even when a scroll view is further up the tree.
+    final scrolling = owner._scrollDepth > 0 && owner._unboundedHeight;
     final room = _size ?? _mediaOf(owner).size;
     final constraints = BoxConstraints(
       maxWidth: room.width,
