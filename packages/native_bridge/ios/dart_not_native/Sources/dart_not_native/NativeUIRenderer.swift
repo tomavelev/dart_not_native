@@ -3245,7 +3245,8 @@ class NativeUIRenderer {
         weight: number(span["fontWeight"]) ?? weight,
         family: family,
         italic: span["italic"] as? Bool ?? italic)
-      if node["tabularFigures"] as? Bool == true {
+      let tabular = span["tabularFigures"] as? Bool ?? node["tabularFigures"] as? Bool ?? false
+      if tabular {
         let settings = [
           kCTFontFeatureTypeIdentifierKey as String: kNumberSpacingType,
           kCTFontFeatureSelectorIdentifierKey as String: kMonospacedNumbersSelector,

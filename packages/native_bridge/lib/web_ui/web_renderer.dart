@@ -2139,6 +2139,9 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
 
   /// The styling a text node and one of its runs have in common.
   void _applyRunStyle(web.Element text, Map<String, dynamic> p) {
+    if (p['tabularFigures'] case final bool enabled) {
+      _style(text, 'font-variant-numeric', enabled ? 'tabular-nums' : 'normal');
+    }
     final size = _num(p['fontSize']);
     if (size != null) _style(text, 'font-size', '${size}px');
     final weight = p['fontWeight'];

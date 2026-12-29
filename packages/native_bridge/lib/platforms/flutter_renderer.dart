@@ -1063,6 +1063,11 @@ class FlutterUIRenderer
                     style: TextStyle(
                       color: _color(span['color']),
                       fontSize: _double(span['fontSize']),
+                      fontFeatures: switch (span['tabularFigures']) {
+                        true => const [ui.FontFeature.tabularFigures()],
+                        false => const [ui.FontFeature.disable('tnum')],
+                        _ => null,
+                      },
                       fontWeight: _fontWeight(span['fontWeight']),
                       decoration: _decoration(span['decoration']),
                       fontStyle: span['italic'] == true

@@ -114,6 +114,25 @@ void main() {
   // the native renderers read props straight off each node. Until they
   // flattened the tree, no title, label or event id reached a native view.
   // This pins the flattening in place.
+  test('native rich text applies per-run digit spacing', () {
+    final android = handlerBody(
+      'android/src/main/kotlin/com/programtom/dart_not_native/NativeUIRenderer.kt',
+      'private fun spannedText(',
+    );
+    expect(android, contains('span["tabularFigures"]'));
+    expect(android, contains('updateMeasureState(paint: TextPaint)'));
+    expect(android, contains('updateDrawState(paint: TextPaint)'));
+    expect(android, contains("'tnum' 0"));
+    final ios = handlerBody(
+      'ios/dart_not_native/Sources/dart_not_native/NativeUIRenderer.swift',
+      'private func richText(',
+    );
+    expect(
+      ios,
+      contains('span["tabularFigures"] as? Bool ?? node["tabularFigures"]'),
+    );
+  });
+
   group('the native renderers read the wire format', () {
     final sources = {
       'Android (Kotlin)':

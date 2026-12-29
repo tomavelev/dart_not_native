@@ -21,21 +21,62 @@ void main() {
 
   web.HTMLElement text() => root.querySelector('#line') as web.HTMLElement;
 
+  test('runs inherit, disable and re-enable tabular digits', () async {
+    await renderer.render(
+      UIBuilder.text(
+        '123',
+        id: 'line',
+        tabularFigures: true,
+        spans: [
+          {'text': '1'},
+          {'text': '2', 'tabularFigures': false},
+          {'text': '3', 'tabularFigures': true},
+        ],
+      ),
+    );
+    final runs = text().querySelectorAll('.dnn-text__span');
+    String spacing(int i) => web.window
+        .getComputedStyle(runs.item(i)! as web.Element)
+        .getPropertyValue('font-variant-numeric');
+    expect(spacing(0), 'tabular-nums');
+    expect(spacing(1), 'normal');
+    expect(spacing(2), 'tabular-nums');
+    await renderer.render(
+      UIBuilder.text(
+        '4',
+        id: 'line',
+        spans: [
+          {'text': '4', 'tabularFigures': true},
+        ],
+      ),
+    );
+    final digit = text().querySelector('.dnn-text__span')!;
+    expect(
+      web.window.getComputedStyle(digit).getPropertyValue('font-variant-numeric'),
+      'tabular-nums',
+    );
+  });
+
   String styleOf(String property) =>
       web.window.getComputedStyle(text()).getPropertyValue(property);
 
   Future<void> show({int? maxLines, String? overflow}) => renderer.render(
-        UIBuilder.text(
-          'A line long enough that it has to be cut off somewhere',
-          id: 'line',
-          maxLines: maxLines,
-          overflow: overflow,
-        ),
-      );
+    UIBuilder.text(
+      'A line long enough that it has to be cut off somewhere',
+      id: 'line',
+      maxLines: maxLines,
+      overflow: overflow,
+    ),
+  );
 
   test('tabular figures apply to selectable text and reset', () async {
     await renderer.render(
-      UIBuilder.text('ABC 234', id: 'line', selectable: true, tabularFigures: true),
+      UIBuilder.text(
+        'ABC 234',
+        id: 'line',
+        selectable: true,
+        tabularFigures: true,
+      ),
     );
     expect(styleOf('font-variant-numeric'), 'tabular-nums');
     await show();

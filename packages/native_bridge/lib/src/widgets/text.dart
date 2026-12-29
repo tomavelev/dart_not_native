@@ -483,6 +483,9 @@ WidgetNode _textNode(
           'longPressEventId': ?event(onLongPress, index, '.long'),
           if (runStyle?.color != null) 'color': runStyle!.color!._hex,
           if (runStyle?.fontSize != null) 'fontSize': runStyle!.fontSize,
+          // Omit inherited spacing but preserve an explicit opt-out.
+          if (runStyle?.fontFeatures != null)
+            'tabularFigures': runStyle!._tabularFigures,
           if (runStyle?.fontWeight != null)
             'fontWeight': runStyle!.fontWeight!.value,
           if (runStyle?.decoration != null)
