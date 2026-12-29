@@ -70,14 +70,16 @@ dependencies:
       path: packages/native_bridge
 ```
 
-The three migrated apps all use the path form, with the framework checked out
+The migrated apps use the path form, with the framework checked out
 beside them. Until a version is published there is nothing to pin but a commit
 (`ref:` on the git form), and the widget layer is still moving - see
 `packages/native_bridge/CHANGELOG.md` for what "breaking" has meant so far.
 
-An app that used `flutter_bloc` adds the companion package the same way:
+Add the companion for the state management library you use:
 
 ```yaml
+  dart_not_native_riverpod:
+    path: ../dart_not_native/packages/dart_not_native_riverpod
   dart_not_native_bloc:
     path: ../dart_not_native/packages/dart_not_native_bloc
 ```
@@ -92,6 +94,7 @@ One library per job:
 |---|---|---|
 | `package:dart_not_native/widgets.dart` | your screens, and `main()` | the Flutter-shaped widget layer, `runApp`, `hostApp`, `Icons`, `ThemeData`, `ValueNotifier`. Pure Dart |
 | `package:dart_not_native/router.dart` | an app that routes with go_router's API | `GoRouter`, `GoRoute`, `ShellRoute`, `context.go`. Pure Dart |
+| `package:dart_not_native_riverpod/dart_not_native_riverpod.dart` | an app using Riverpod | `ProviderScope`, `ConsumerWidget`, `ConsumerStatefulWidget`, `WidgetRef` and the Dart Riverpod API |
 | `package:dart_not_native_bloc/dart_not_native_bloc.dart` | an app that used `flutter_bloc` | `BlocProvider`, `BlocBuilder`, `BlocListener`, `context.read`; re-exports `package:bloc`. Pure Dart |
 | `package:dart_not_native/web.dart` | the web entry point only | `runWebApp`, `WebUIRenderer`, style kits, `LocalStorageService`, `WebSecureStorage`, `BrowserHistoryAdapter`, `bindBrowserBack` |
 | `package:dart_not_native/flutter_slot.dart` | Flutter-side code that hosts a slot by hand | `flutterSlotNode`, `FlutterSlotLayer`. **Imports Flutter** |
@@ -823,7 +826,14 @@ One difference underneath:
   the selector applied, for the same reason: the same value, without the
   saving.
 
-`provider`, `flutter_riverpod` and other packages whose widgets extend
+**Riverpod.** Import
+`package:dart_not_native_riverpod/dart_not_native_riverpod.dart` in place of
+`flutter_riverpod`. Keep providers, notifiers and initial overrides. Consumers
+can watch during build, read from lifecycle methods or callbacks, and
+invalidate a provider. The adapter closes subscriptions for providers no
+longer watched. See the [API subset and example](packages/dart_not_native_riverpod/README.md).
+
+`provider` and other packages whose widgets extend
 Flutter's have no counterpart here. `ValueNotifier`/`ChangeNotifier` with
 `ValueListenableBuilder`/`ListenableBuilder`, and `InheritedWidget`, are in
 `widgets.dart` with Flutter's signatures.
@@ -1107,7 +1117,7 @@ floating into it - UIKit has no floating label.
 
 **A migrated app, additionally**
 - [ ] gen-l10n bridge in place; `AppLocalizations.of(context)` gone
-- [ ] `go_router` → `router.dart`, `flutter_bloc` → `dart_not_native_bloc`
+- [ ] `go_router` → `router.dart`, `flutter_bloc` → `dart_not_native_bloc`, `flutter_riverpod` → `dart_not_native_riverpod`
 - [ ] widget tests rewritten on `hostApp` + `InMemoryRenderer`
 - [ ] every screen looked at on a device against §8.9
 
