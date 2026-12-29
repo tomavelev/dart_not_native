@@ -100,7 +100,7 @@ class FlutterUIRenderer
   final Map<String, Function(Map<String, dynamic>)> _handlers = {};
   final Map<String, TextEditingController> _controllers = {};
   final Map<String, String> _appliedValues = {};
-  final Map<String, int?> _appliedVersions = {};
+  final Map<String, (int?, int?)> _appliedVersions = {};
   final Map<String, _LazyListController> _scrollControllers = {};
 
   /// The visible range last sent for each lazy list, by list id.
@@ -165,15 +165,16 @@ class FlutterUIRenderer
       if (eventId is String) {
         final value = _optString(node.props['initialValue']) ?? '';
         final version = (node.props['valueVersion'] as num?)?.toInt();
+        final revision = ((node.props['controllerId'] as num?)?.toInt(), version);
         final controller = _controllers[eventId];
         // Apply the value when the app changed it - a different value, or a
         // bumped controller version from a clear() after submitting, which the
         // user's own typing never does. A stale echo of the value the field
         // already holds is left alone so typing is never overwritten.
         if ((version == null && _appliedValues[eventId] != value) ||
-            _appliedVersions[eventId] != version) {
+            _appliedVersions[eventId] != revision) {
           _appliedValues[eventId] = value;
-          _appliedVersions[eventId] = version;
+          _appliedVersions[eventId] = revision;
           if (controller != null) {
             controller.value = _editingValue(node.props, value);
           }
@@ -362,6 +363,9 @@ class FlutterUIRenderer
     };
     final swiped = node.props[RootProps.backSwipePage] == true;
     var built = _buildNode(node, context);
+    if (node.props['autofillGroup'] == true) {
+      built = _inside(built, (child) => AutofillGroup(child: child));
+    }
     // The page a back swipe moves, when it is not the whole screen.
     if (swiped) built = _inside(built, (child) => _SwipedPage(child: child));
     if (direction == null) return built;
@@ -3298,6 +3302,9 @@ class _NodeTextFieldState extends State<_NodeTextField> {
       focusNode: _focusNode,
       enabled: p['enabled'] != false,
       obscureText: p['obscureText'] == true,
+      autofillHints: p.containsKey('autofillHints')
+          ? (p['autofillHints'] as List?)?.cast<String>()
+          : const <String>[],
       autocorrect: p['autocorrect'] != false,
       enableSuggestions: p['enableSuggestions'] != false,
       maxLines: p['obscureText'] == true ? 1 : maxLines,
@@ -3362,6 +3369,7 @@ class _NodeTextFieldState extends State<_NodeTextField> {
           // A glyph the app listens to is a button - a clear, a show-password;
           // one it does not is decoration.
           final Icon icon when p['suffixTappable'] == true => IconButton(
+            tooltip: FlutterUIRenderer._optString(p['suffixTooltip']),
             icon: icon,
             onPressed: () =>
                 widget.renderer.handleEvent('${_eventId}_suffix', const {}),

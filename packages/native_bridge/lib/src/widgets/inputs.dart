@@ -1,5 +1,25 @@
 part of '../../widgets.dart';
 
+/// Authentication autofill identifiers, matching Flutter's string values.
+abstract final class AutofillHints {
+  static const name = 'name';
+  static const email = 'email';
+  static const username = 'username';
+  static const password = 'password';
+  static const newPassword = 'newPassword';
+}
+
+/// Groups related fields for the Flutter host's autofill context.
+/// Other renderers use their platform's field hints in the existing form.
+class AutofillGroup extends Widget {
+  const AutofillGroup({super.key, required this.child});
+  final Widget child;
+
+  @override
+  WidgetNode _render(_Owner owner) =>
+      _withProps(_passOn(owner, this, child), {'autofillGroup': true});
+}
+
 // ---------------------------------------------------------------------------
 // Text input.
 // ---------------------------------------------------------------------------
@@ -21,6 +41,10 @@ class TextEditingController extends ChangeNotifier {
     : _value = TextEditingValue(text: text ?? '');
   TextEditingController.fromValue(TextEditingValue? value)
     : _value = value ?? TextEditingValue.empty;
+  // Two controllers can have the same version while holding different
+  // edits. A renderer reusing a field must recognize a replacement.
+  static int _nextId = 0;
+  final int _controllerId = _nextId++;
   TextEditingValue _value;
   int _version = 0;
   _Owner? _owner;
@@ -560,24 +584,23 @@ class InputDecoration {
   );
 }
 
-/// The glyph of a decoration's icon, and what tapping it does: the protocol
-/// carries a codepoint and a tap, so that is what is read out of the widget.
-(IconData?, VoidCallback?) _fieldIcon(Widget? widget) => switch (widget) {
-  Icon() => (widget.icon, null),
+/// Extract the glyph, action and accessible label through padding.
+(IconData?, VoidCallback?, String?) _fieldIcon(Widget? widget) => switch (widget) {
+  Icon() => (widget.icon, null, null),
   IconButton() => (
     widget.icon is Icon ? (widget.icon as Icon).icon : null,
-    widget.onPressed,
+    widget.onPressed, widget.tooltip,
   ),
   InkWell() => (
     widget.child is Icon ? (widget.child as Icon).icon : null,
-    widget.onTap,
+    widget.onTap, null,
   ),
   GestureDetector() => (
     widget.child is Icon ? (widget.child as Icon).icon : null,
-    widget.onTap,
+    widget.onTap, null,
   ),
   Padding() => _fieldIcon(widget.child),
-  _ => (null, null),
+  _ => (null, null, null),
 };
 
 /// A field of text: Flutter's `TextField`, drawn by the platform's own.
@@ -599,6 +622,7 @@ class TextField extends Widget {
     this.readOnly = false,
     this.autofocus = false,
     this.obscureText = false,
+    this.autofillHints = const <String>[],
     this.autocorrect = true,
     this.enableSuggestions = true,
     this.enableInteractiveSelection,
@@ -652,6 +676,9 @@ class TextField extends Widget {
   /// Allow keyboard suggestions. The platform and keyboard decide which
   /// suggestions they can suppress independently of autocorrection.
   final bool enableSuggestions;
+
+  /// Ordered platform hints. An empty list supplies no hints, null opts out.
+  final Iterable<String>? autofillHints;
 
   /// Accepted and not carried: the caret's shape and the selection handles
   /// are the platform field's own.
@@ -850,8 +877,8 @@ class TextField extends Widget {
     final tap = onTap;
     if (tap != null) bindings.onTap('${eventId}_tap', tap);
     final decoration = this.decoration;
-    final (prefix, _) = _fieldIcon(decoration?.prefixIcon);
-    final (suffix, suffixTap) = _fieldIcon(decoration?.suffixIcon);
+    final (prefix, _, _) = _fieldIcon(decoration?.prefixIcon);
+    final (suffix, suffixTap, suffixTooltip) = _fieldIcon(decoration?.suffixIcon);
     if (suffix != null && suffixTap != null) {
       bindings.onTap('${eventId}_suffix', suffixTap);
     }
@@ -872,10 +899,13 @@ class TextField extends Widget {
           'floatingLabel': false,
         if (decoration?.errorText != null) 'error': decoration!.errorText,
         'obscureText': obscureText,
+        if (autofillHints == null || autofillHints!.isNotEmpty)
+          'autofillHints': autofillHints?.toList(),
         if (!autocorrect) 'autocorrect': false,
         if (!enableSuggestions) 'enableSuggestions': false,
         'enabled': enabled ?? decoration?.enabled ?? true,
         if (controller != null) 'initialValue': controller.text,
+        if (controller != null) 'controllerId': controller._controllerId,
         if (controller != null) 'valueVersion': controller._version,
         if (controller != null && controller.selection.isValid) ...{
           'selectionBase': controller.selection.baseOffset,
@@ -898,6 +928,7 @@ class TextField extends Widget {
         if (prefix != null) 'prefixIcon': prefix.codePoint,
         if (suffix != null) 'suffixIcon': suffix.codePoint,
         if (suffix != null && suffixTap != null) 'suffixTappable': true,
+        if (suffixTooltip != null) 'suffixTooltip': suffixTooltip,
         if (limitAfterFormatting)
           'counterMaxLength': limit
         else if (limit != null)
@@ -1193,6 +1224,7 @@ class TextFormField extends FormField<String> {
     this.autofocus = false,
     this.readOnly = false,
     this.obscureText = false,
+    this.autofillHints = const <String>[],
     this.autocorrect = true,
     this.enableSuggestions = true,
     this.enableInteractiveSelection,
@@ -1237,6 +1269,9 @@ class TextFormField extends FormField<String> {
   final bool obscureText;
   final bool autocorrect;
   final bool enableSuggestions;
+
+  /// Ordered platform hints. An empty list supplies no hints, null opts out.
+  final Iterable<String>? autofillHints;
 
   /// Accepted and not carried, as on [TextField].
   final bool? enableInteractiveSelection;
@@ -1333,6 +1368,7 @@ class _TextFormFieldState extends FormFieldState<String> {
       readOnly: field.readOnly,
       autofocus: field.autofocus,
       obscureText: field.obscureText,
+      autofillHints: field.autofillHints,
       autocorrect: field.autocorrect,
       enableSuggestions: field.enableSuggestions,
       maxLines: field.maxLines,

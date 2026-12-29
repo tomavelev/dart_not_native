@@ -1292,6 +1292,8 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
 
   /// The look a field was last given, for one that redraws its outline as
   /// focus comes and goes.
+  // Keep the last unversioned value out of DOM attributes, including passwords.
+  final Expando<String> _fieldValues = Expando();
   final Expando<Map<String, dynamic>> _fieldLooks = Expando();
 
   /// [element]'s colour, size and weight from a style the tree gave it
@@ -3892,6 +3894,14 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
       maxLength == null ? null : '${maxLength.toInt()}',
     );
     _attr(input, 'autocapitalize', _optStr(p['textCapitalization']));
+    final hints = p['autofillHints'] as List?;
+    final autocomplete = switch (hints?.firstOrNull) {
+      'password' => 'current-password',
+      'newPassword' => 'new-password',
+      final String hint => hint,
+      _ => hints == null && p.containsKey('autofillHints') ? 'off' : null,
+    };
+    _attr(input, 'autocomplete', autocomplete);
     _attr(input, 'autocorrect', p['autocorrect'] == false ? 'off' : null);
     final suggestions = p['enableSuggestions'] == false ? 'false' : null;
     _attr(input, 'writingsuggestions', suggestions);
@@ -3914,6 +3924,8 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     final suffixGlyph = _num(p['suffixIcon']);
     if (suffix != null && suffixGlyph != null) {
       suffix.textContent = _glyphText(suffixGlyph);
+      _attr(suffix, 'aria-label', _optStr(p['suffixTooltip']));
+      _attr(suffix, 'title', _optStr(p['suffixTooltip']));
     }
     parts.root.classList.toggle('dnn-textfield--prefix', prefix != null);
     parts.root.classList.toggle('dnn-textfield--suffix', suffix != null);
@@ -3923,9 +3935,11 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     // typing never does. A stale echo of the value the field already holds is
     // left alone so typing is never overwritten.
     final value = _optStr(p['initialValue']) ?? '';
-    final version = '${p['valueVersion'] ?? ''}';
+    final version = p['controllerId'] == null
+        ? '${p['valueVersion'] ?? ''}'
+        : '${p['controllerId']}:${p['valueVersion']}';
     if (initial ||
-        (version.isEmpty && parts.root.getAttribute('data-value') != value) ||
+        (version.isEmpty && _fieldValues[parts.root] != value) ||
         parts.root.getAttribute('data-version') != version) {
       if (_inputValue(parts.input) != value) _setInputValue(parts.input, value);
       final base = p['selectionBase'] as int?;
@@ -3949,7 +3963,7 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
           );
         }
       }
-      parts.root.setAttribute('data-value', value);
+      _fieldValues[parts.root] = version.isEmpty ? value : null;
       parts.root.setAttribute('data-version', version);
     }
 

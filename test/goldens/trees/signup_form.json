@@ -49,6 +49,7 @@
                         "obscureText": false,
                         "enabled": true,
                         "initialValue": "",
+                        "controllerId": 0,
                         "valueVersion": 0,
                         "maxLines": 1,
                         "textInputAction": "done"
@@ -72,6 +73,7 @@
                         "obscureText": false,
                         "enabled": true,
                         "initialValue": "",
+                        "controllerId": 1,
                         "valueVersion": 0,
                         "maxLines": 1,
                         "textInputAction": "done"
@@ -95,6 +97,7 @@
                         "obscureText": true,
                         "enabled": true,
                         "initialValue": "",
+                        "controllerId": 2,
                         "valueVersion": 0,
                         "maxLines": 1,
                         "textInputAction": "done"
@@ -118,6 +121,7 @@
                         "obscureText": true,
                         "enabled": true,
                         "initialValue": "",
+                        "controllerId": 3,
                         "valueVersion": 0,
                         "maxLines": 1,
                         "textInputAction": "done"

@@ -4,10 +4,7 @@ name: CI
 # integration on the Linux desktop host, the web examples and the benchmarks.
 # Together they take about three minutes.
 #
-# The native lanes live in `native.yml` and do not run here. They were 85% of
-# the wall clock - an iOS compile is 12 minutes and an emulator boot 11 - to
-# check things that only break when native code changes, so they are triggered
-# by the paths that can break them instead of by every push.
+# Android builds run in native.yml. Verify iOS locally for each PR.
 
 on:
   push:

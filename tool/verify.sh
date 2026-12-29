@@ -3,11 +3,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
-usage='Usage: tool/verify.sh [--all|--web|--help]'
+usage='Usage: tool/verify.sh [--all|--web|--ios|--help]'
 if (( $# > 1 )); then echo "$usage" >&2; exit 64; fi
 mode=${1-local}
 case "$mode" in
-  local|--all|--web) ;;
+  local|--all|--web|--ios) ;;
   --help) echo "$usage"; exit 0 ;;
   *) echo "$usage" >&2; exit 64 ;;
 esac
@@ -19,6 +19,15 @@ for executable in dart flutter; do
     exit 1
   }
 done
+
+if [[ "$mode" == --ios ]]; then
+  [[ $(uname -s) == Darwin ]] || { echo "iOS verification requires macOS and Xcode." >&2; exit 1; }
+  [[ -s .dart_tool/package_config.json ]] || { echo "Prepare dependencies per TESTING.md." >&2; exit 1; }
+  flutter build ios --simulator --debug --no-codesign --no-pub
+  test -x build/ios/iphonesimulator/Runner.app/Runner
+  echo "iOS simulator build passed for $(git rev-parse --short HEAD)"
+  exit 0
+fi
 
 bridge=packages/native_bridge
 packages=("$bridge" packages/dart_not_native_bloc packages/dart_not_native_local_auth

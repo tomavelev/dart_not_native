@@ -27,8 +27,29 @@ const _encoder = JsonEncoder.withIndent('  ');
 
 File _goldenFile(String name) => File('test/goldens/trees/$name.json');
 
+// Runtime IDs depend on allocation order. Number controllers by first use
+// within this tree so shared controllers remain visible in the golden.
+String _snapshot(WidgetNode tree) {
+  final ids = <int, int>{};
+  WidgetNode normalize(WidgetNode node) {
+    final id = node.props['controllerId'];
+    return WidgetNode(
+      type: node.type,
+      props: node.type == 'TextField' && id is int
+          ? {
+              ...node.props,
+              'controllerId': ids.putIfAbsent(id, () => ids.length),
+            }
+          : node.props,
+      children: node.children?.map(normalize).toList(),
+    );
+  }
+
+  return _encoder.convert(normalize(tree).toJson());
+}
+
 void expectGolden(WidgetNode tree, String name) {
-  final actual = _encoder.convert(tree.toJson());
+  final actual = _snapshot(tree);
   final file = _goldenFile(name);
 
   if (_update) {
@@ -54,6 +75,24 @@ void expectGolden(WidgetNode tree, String name) {
 }
 
 void main() {
+  test(
+    'snapshots preserve controller sharing independently of runtime IDs',
+    () {
+      WidgetNode fields(int a, int b) => WidgetNode(
+        type: 'Column',
+        props: const {},
+        children: [
+          for (final id in [a, b])
+            WidgetNode(type: 'TextField', props: {'controllerId': id}),
+        ],
+      );
+      final tree = fields(42, 17);
+      expect(_snapshot(tree), _snapshot(fields(5, 6)));
+      expect(_snapshot(tree), isNot(_snapshot(fields(5, 5))));
+      expect(tree.children!.first.props['controllerId'], 42);
+    },
+  );
+
   group('first frame', () {
     exampleApps.forEach((name, build) {
       test(name, () async {

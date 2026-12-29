@@ -56,6 +56,7 @@
                             "obscureText": false,
                             "enabled": true,
                             "initialValue": "",
+                            "controllerId": 0,
                             "valueVersion": 1,
                             "selectionBase": 0,
                             "selectionExtent": 0,

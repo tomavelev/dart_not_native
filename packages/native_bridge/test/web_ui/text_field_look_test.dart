@@ -30,6 +30,43 @@ void main() {
     return (root.querySelector('input')! as web.HTMLElement).style;
   }
 
+  test('password values stay out of markup across updates', () async {
+    const props = {'obscureText': true, 'initialValue': 'private-example'};
+    await show(props);
+    final input = root.querySelector('input')! as web.HTMLInputElement;
+    expect(input.value, 'private-example');
+    expect(root.querySelector('[data-value]'), isNull);
+    input.value = 'typing';
+    await show({...props, 'hint': 'Updated'});
+    expect(input.value, 'typing');
+    await show({...props, 'controllerId': 7, 'valueVersion': 0});
+    expect(input.value, 'private-example');
+    expect(root.querySelector('[data-value]'), isNull);
+  });
+
+  test('password autocomplete updates and clears on a reused field', () async {
+    await show({'autofillHints': ['newPassword']});
+    final input = root.querySelector('input')!;
+    expect(input.getAttribute('autocomplete'), 'new-password');
+    await show({'autofillHints': ['password']});
+    expect(input.getAttribute('autocomplete'), 'current-password');
+    await show({'autofillHints': null});
+    expect(input.getAttribute('autocomplete'), 'off');
+    await show({});
+    expect(input.hasAttribute('autocomplete'), isFalse);
+  });
+
+  test('switching controllers replaces a focused field at version zero', () async {
+    await show({'controllerId': 1, 'valueVersion': 0, 'initialValue': 'old'});
+    final input = root.querySelector('input')! as web.HTMLInputElement;
+    input.focus();
+    input.value = 'typing';
+    await show({'controllerId': 1, 'valueVersion': 0, 'initialValue': 'old'});
+    expect(input.value, 'typing');
+    await show({'controllerId': 2, 'valueVersion': 0, 'initialValue': ''});
+    expect(input.value, isEmpty);
+  });
+
   test('keyboard hints change independently and reset on the same input', () async {
     await show({'autocorrect': false});
     final input = root.querySelector('input')!;
