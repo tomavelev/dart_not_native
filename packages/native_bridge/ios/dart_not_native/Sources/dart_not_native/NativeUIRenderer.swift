@@ -2096,7 +2096,7 @@ class NativeUIRenderer {
     // there is no call to remake them on every keystroke.
     let fieldKeys = [
       "keyboardType", "textCapitalization", "textAlign", "prefixIcon", "suffixIcon",
-      "suffixTappable", "autocorrect", "enableSuggestions",
+      "suffixTappable", "suffixTooltip", "autofillHints", "autocorrect", "enableSuggestions",
     ]
     if fieldKeys.contains(where: { !valueEqual(oldNode[$0], newNode[$0]) }) {
       configureField(field, newNode)
@@ -2123,6 +2123,7 @@ class NativeUIRenderer {
     // wrote that stale echo back into the field and ate whatever had been
     // typed in the meantime.
     let appChanged =
+      (oldNode["controllerId"] as? Int) != (newNode["controllerId"] as? Int) ||
       (oldNode["valueVersion"] as? Int ?? -1) != (newNode["valueVersion"] as? Int ?? -1)
     if field.text != value, !field.isFirstResponder || appChanged {
       field.text = value
@@ -4394,6 +4395,14 @@ class NativeUIRenderer {
   }
 
   private func configureField(_ field: UITextField, _ node: [String: Any]) {
+    switch (node["autofillHints"] as? [String])?.first {
+    case "email": field.textContentType = .emailAddress
+    case "name": field.textContentType = .name
+    case "username": field.textContentType = .username
+    case "password": field.textContentType = .password
+    case "newPassword": field.textContentType = .newPassword
+    default: field.textContentType = nil
+    }
     let suggestionsOff = node["enableSuggestions"] as? Bool == false
     field.autocorrectionType = node["autocorrect"] as? Bool == false ? .no : .default
     field.spellCheckingType = suggestionsOff ? .no : .default
@@ -4440,6 +4449,7 @@ class NativeUIRenderer {
       button.setImage(glyph, for: .normal)
       button.tintColor = quiet
       button.frame = CGRect(x: 0, y: 0, width: 36, height: 36)
+      button.accessibilityLabel = node["suffixTooltip"] as? String
       button.isUserInteractionEnabled = node["suffixTappable"] as? Bool ?? false
       button.addTarget(self, action: #selector(fieldSuffixTapped(_:)), for: .touchUpInside)
       bindings[button.hash] = node

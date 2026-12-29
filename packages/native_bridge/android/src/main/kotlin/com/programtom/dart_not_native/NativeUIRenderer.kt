@@ -2509,7 +2509,7 @@ class NativeUIRenderer(
         // rebuilt. So is one whose touch handling changes.
         for (key in listOf(
             "keyboardType", "textCapitalization", "autocorrect", "enableSuggestions",
-            "readOnly", "tappable", "suffixTappable",
+            "readOnly", "tappable", "suffixTappable", "autofillHints",
         )) {
             if (oldNode[key] != newNode[key]) return false
         }
@@ -2523,7 +2523,7 @@ class NativeUIRenderer(
         if (oldNode["cursorColor"] != newNode["cursorColor"]) tintCursor(field, newNode)
         // Only when one of them changed: this runs on every keystroke of a
         // bound field, and the value is the one prop that changes then.
-        if (listOf("helper", "prefixIcon", "suffixIcon", "maxLength", "counterMaxLength", "textAlign")
+        if (listOf("helper", "prefixIcon", "suffixIcon", "suffixTooltip", "maxLength", "counterMaxLength", "textAlign")
                 .any { oldNode[it] != newNode[it] }
         ) {
             styleField(newNode, layout, field)
@@ -2540,8 +2540,9 @@ class NativeUIRenderer(
         // without bumping the version), so treating a different value as an app
         // change wrote that stale echo back into the field and ate whatever had
         // been typed in the meantime.
-        val appChanged = (oldNode["valueVersion"] as? Number)?.toInt() !=
-            (newNode["valueVersion"] as? Number)?.toInt()
+        val appChanged = oldNode["controllerId"] != newNode["controllerId"] ||
+            (oldNode["valueVersion"] as? Number)?.toInt() !=
+                (newNode["valueVersion"] as? Number)?.toInt()
         if (field.text?.toString() != value && (!field.isFocused || appChanged)) {
             applyingEdit = field
             try {
@@ -4850,6 +4851,21 @@ class NativeUIRenderer(
     }
 
     private fun styleField(node: Map<*, *>, layout: TextInputLayout?, field: EditText) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && node.containsKey("autofillHints")) {
+            val hints = node["autofillHints"] as? List<*>
+            if (hints == null) {
+                field.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+            } else {
+                val names = hints.filterIsInstance<String>().map {
+                    when (it) {
+                        "email" -> View.AUTOFILL_HINT_EMAIL_ADDRESS
+                        "name" -> View.AUTOFILL_HINT_NAME
+                        else -> it
+                    }
+                }
+                field.setAutofillHints(*names.toTypedArray())
+            }
+        }
         val maxLength = (node["maxLength"] as? Number)?.toInt()?.takeIf { it > 0 }
         field.filters =
             if (maxLength != null) arrayOf(InputFilter.LengthFilter(maxLength)) else emptyArray()
@@ -4889,6 +4905,7 @@ class NativeUIRenderer(
         }
         layout.endIconMode = TextInputLayout.END_ICON_CUSTOM
         layout.endIconDrawable = suffix
+        layout.endIconContentDescription = node["suffixTooltip"] as? String
         val eventId = node["eventId"] as? String
         if (eventId != null && node["suffixTappable"] == true) {
             layout.setEndIconOnClickListener { sendEvent("${eventId}_suffix", emptyMap()) }
