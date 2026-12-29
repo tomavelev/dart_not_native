@@ -1929,6 +1929,7 @@ class CircleAvatar extends Widget {
     this.child,
     this.backgroundColor,
     this.backgroundImage,
+    this.foregroundImage,
     this.foregroundColor,
     this.radius,
     this.minRadius,
@@ -1937,6 +1938,10 @@ class CircleAvatar extends Widget {
   final Widget? child;
   final Color? backgroundColor;
   final ImageProvider? backgroundImage;
+
+  /// Painted over the child. Initials remain visible until the image loads
+  /// and when the image fails.
+  final ImageProvider? foregroundImage;
   final Color? foregroundColor;
 
   /// Half the avatar's width; 20 by default, as in Flutter.
@@ -1957,6 +1962,17 @@ class CircleAvatar extends Widget {
             foreground,
             () => _renderChild(owner, child!),
           );
+    WidgetNode picture(ImageProvider provider) => UIBuilder.image(
+      src: provider._src,
+      alt: '',
+      width: size,
+      height: size,
+    );
+    final layers = [
+      if (image != null) picture(image),
+      ?content,
+      if (foregroundImage case final photo?) picture(photo),
+    ];
     return UIBuilder.box(
       width: size,
       height: size,
@@ -1965,20 +1981,11 @@ class CircleAvatar extends Widget {
       color: (backgroundColor ?? scheme.primaryContainer)._hex,
       alignment: const [0, 0],
       id: _idOf(key),
-      child: image == null
-          ? content
-          : UIBuilder.stack(
-              alignment: const [0, 0],
-              children: [
-                UIBuilder.image(
-                  src: image._src,
-                  alt: '',
-                  width: size,
-                  height: size,
-                ),
-                if (content != null) content,
-              ],
-            ),
+      child: switch (layers.length) {
+        0 => null,
+        1 => layers.single,
+        _ => UIBuilder.stack(alignment: const [0, 0], children: layers),
+      },
     );
   }
 }
