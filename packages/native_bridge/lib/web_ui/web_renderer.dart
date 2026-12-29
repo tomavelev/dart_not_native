@@ -1995,6 +1995,9 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
       _style(text, 'display', 'block');
       _style(text, 'text-align', align);
     }
+    if (p['tabularFigures'] == true) {
+      _style(text, 'font-variant-numeric', 'tabular-nums');
+    }
     final spacing = _num(p['letterSpacing']);
     if (spacing != null) _style(text, 'letter-spacing', '${spacing}px');
     final lineHeight = _num(p['lineHeight']);

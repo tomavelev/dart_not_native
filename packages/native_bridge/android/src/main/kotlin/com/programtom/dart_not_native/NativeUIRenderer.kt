@@ -3339,6 +3339,7 @@ class NativeUIRenderer(
 
         // The tree gives letter spacing in logical pixels; a TextView takes it
         // in ems, which is that over the text size.
+        label.fontFeatureSettings = if (node["tabularFigures"] == true) "'tnum' 1" else null
         val spacing = pxf(node["letterSpacing"])
         label.letterSpacing = if (spacing != null && label.textSize > 0f) {
             spacing / label.textSize

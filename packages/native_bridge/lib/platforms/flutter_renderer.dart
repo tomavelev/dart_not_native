@@ -1006,6 +1006,9 @@ class FlutterUIRenderer
       color: _color(p['color']) ?? _textInForce ?? _textColor,
       decoration: _decoration(p['decoration']),
       letterSpacing: _double(p['letterSpacing']),
+      fontFeatures: p['tabularFigures'] == true
+          ? const [ui.FontFeature.tabularFigures()]
+          : null,
       // A multiple of the font size, which is how Flutter spells it too.
       height: _double(p['lineHeight']),
       fontFamily: family.$1,

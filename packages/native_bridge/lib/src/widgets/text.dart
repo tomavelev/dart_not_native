@@ -514,6 +514,7 @@ WidgetNode _textNode(
         : (fit == TextOverflow.ellipsis ? 'ellipsis' : 'clip'),
     textAlign: _textAlignName(textAlign ?? inherited?.textAlign, owner),
     letterSpacing: effective?.letterSpacing,
+    tabularFigures: effective?._tabularFigures ?? false,
     lineHeight: effective?.height,
     fontFamily: effective?.fontFamily,
     italic: effective?.fontStyle == FontStyle.italic,

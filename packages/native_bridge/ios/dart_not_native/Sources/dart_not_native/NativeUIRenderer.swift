@@ -3189,7 +3189,7 @@ class NativeUIRenderer {
   /// letter spacing, a line height, a decoration.
   private func isRichText(_ node: [String: Any]) -> Bool {
     node["spans"] != nil || node["letterSpacing"] != nil || node["lineHeight"] != nil
-      || node["decoration"] != nil
+      || node["decoration"] != nil || node["tabularFigures"] as? Bool == true
   }
 
   /// [node]'s text with every style it states, each span inheriting from the
@@ -3240,11 +3240,20 @@ class NativeUIRenderer {
         }
       }
       var attributes = base
-      attributes[.font] = dnnFont(
+      var font = dnnFont(
         size: number(span["fontSize"]) ?? size,
         weight: number(span["fontWeight"]) ?? weight,
         family: family,
         italic: span["italic"] as? Bool ?? italic)
+      if node["tabularFigures"] as? Bool == true {
+        let settings = [
+          kCTFontFeatureTypeIdentifierKey as String: kNumberSpacingType,
+          kCTFontFeatureSelectorIdentifierKey as String: kMonospacedNumbersSelector,
+        ]
+        let descriptor = font.fontDescriptor.addingAttributes([.featureSettings: [settings]])
+        font = UIFont(descriptor: descriptor, size: font.pointSize)
+      }
+      attributes[.font] = font
       attributes[.foregroundColor] =
         span["color"] == nil ? inherited : color(span["color"], fallback: themeText)
       let decoration = span["decoration"] as? String ?? node["decoration"] as? String

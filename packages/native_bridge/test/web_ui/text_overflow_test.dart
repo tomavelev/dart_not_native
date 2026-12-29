@@ -33,6 +33,15 @@ void main() {
         ),
       );
 
+  test('tabular figures apply to selectable text and reset', () async {
+    await renderer.render(
+      UIBuilder.text('ABC 234', id: 'line', selectable: true, tabularFigures: true),
+    );
+    expect(styleOf('font-variant-numeric'), 'tabular-nums');
+    await show();
+    expect(styleOf('font-variant-numeric'), 'normal');
+  });
+
   test('text with no cap wraps as far as it likes', () async {
     await show();
 
