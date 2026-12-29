@@ -33,6 +33,30 @@ class Example extends ConsumerWidget {
 }
 
 void main() {
+  test('a retained nested scope follows a replacement parent', () async {
+    final current = ValueNotifier('first');
+    final nested = GlobalKey();
+    addTearDown(current.dispose);
+    final app = AppTester.widget(
+      ValueListenableBuilder<String>(
+        valueListenable: current,
+        builder: (_, value, _) => ProviderScope(
+          key: ValueKey(value),
+          overrides: [name.overrideWithValue(value)],
+          child: ProviderScope(key: nested, child: const Example()),
+        ),
+      ),
+    );
+    addTearDown(app.app.unmount);
+    expect(app.texts, contains('first 0'));
+    current.value = 'second';
+    await pumpEventQueue();
+    expect(app.texts, contains('second 0'));
+    await app.tap('add');
+    await pumpEventQueue();
+    expect(app.texts, contains('second 1'));
+  });
+
   test(
     'scopes isolate state, rebuild on changes and handle invalidation',
     () async {

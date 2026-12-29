@@ -364,17 +364,25 @@ class FractionallySizedBox extends Widget {
   final Widget? child;
 
   @override
-  WidgetNode _render(_Owner owner) => _withProps(
-    UIBuilder.box(
-      id: _idOf(key),
-      child: child == null ? null : _renderChild(owner, child!),
-    ),
-    {
-      'widthFactor': ?widthFactor,
-      'heightFactor': ?heightFactor,
-      'fractionAlignment': alignment._resolved._xy,
-    },
-  );
+  WidgetNode _render(_Owner owner) {
+    final position = alignment._resolved._xy;
+    // Native and DOM renderers size the box itself by the factors. Place it
+    // inside an aligned frame so the remaining space belongs to its parent.
+    return UIBuilder.box(
+      alignment: position,
+      child: _withProps(
+        UIBuilder.box(
+          id: _idOf(key),
+          child: child == null ? null : _renderChild(owner, child!),
+        ),
+        {
+          'widthFactor': ?widthFactor,
+          'heightFactor': ?heightFactor,
+          'fractionAlignment': position,
+        },
+      ),
+    );
+  }
 }
 
 class Padding extends Widget {

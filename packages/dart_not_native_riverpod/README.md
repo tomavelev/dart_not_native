@@ -31,7 +31,8 @@ void main() => runApp(const ProviderScope(child: MaterialApp(home: Counter())));
 ```
 
 - A ProviderScope owns its container. Initial overrides apply when mounted.
-  Change its key to create a fresh scope.
+  Change its key to create a fresh scope. A retained nested scope also gets a
+  new container if its parent container changes.
 - ConsumerWidget and ConsumerStatefulWidget support ref.watch during build,
   ref.read and ref.invalidate. A ConsumerState can read in initState.
 - Consumers release unused watches after each build and all watches on

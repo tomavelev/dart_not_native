@@ -18,7 +18,7 @@ After cloning or changing dependencies, prepare them separately from the
 repository root with a populated cache.
 
 ```bash
-for dir in . packages/native_bridge packages/dart_not_native_{bloc,local_auth,camera,maps}; do
+for dir in . packages/native_bridge packages/dart_not_native_{bloc,local_auth,camera,maps,riverpod}; do
   (cd "$dir" && flutter pub get --offline) || exit 1
 done
 (cd tool/compatibility && dart pub get --offline)

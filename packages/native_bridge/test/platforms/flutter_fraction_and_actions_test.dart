@@ -36,53 +36,59 @@ void main() {
     await size(320);
   });
 
-  testWidgets('dialog actions remain reachable at large text sizes', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(340, 844);
-    tester.view.devicePixelRatio = 1;
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.view.reset);
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    var restored = false;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: NativeUIAppHost(
-          app: n.hostApp(
-            n.MaterialApp(
-              home: n.Builder(
-                builder: (context) => n.FilledButton(
-                  onPressed: () => n.showDialog<void>(
-                    context: context,
-                    builder: (_) => n.AlertDialog(
-                      content: const n.Text('Restore entries?'),
-                      actions: [
-                        n.TextButton(
-                          onPressed: () {},
-                          child: const n.Text('Cancel'),
+  for (final padded in [false, true]) {
+    testWidgets(
+      'dialog actions remain reachable at large text sizes (padding: $padded)',
+      (tester) async {
+        tester.view.physicalSize = const Size(340, 844);
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        var restored = false;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: NativeUIAppHost(
+              app: n.hostApp(
+                n.MaterialApp(
+                  home: n.Builder(
+                    builder: (context) => n.FilledButton(
+                      onPressed: () => n.showDialog<void>(
+                        context: context,
+                        builder: (_) => n.AlertDialog(
+                          content: const n.Text('Restore entries?'),
+                          actionsPadding: padded
+                              ? const n.EdgeInsets.all(4)
+                              : null,
+                          actions: [
+                            n.TextButton(
+                              onPressed: () {},
+                              child: const n.Text('Cancel'),
+                            ),
+                            n.TextButton(
+                              onPressed: () => restored = true,
+                              child: const n.Text('Restore'),
+                            ),
+                          ],
                         ),
-                        n.TextButton(
-                          onPressed: () => restored = true,
-                          child: const n.Text('Restore'),
-                        ),
-                      ],
+                      ),
+                      child: const n.Text('Open'),
                     ),
                   ),
-                  child: const n.Text('Open'),
                 ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        expect(
+          tester.getTopLeft(find.text('Restore')).dy,
+          greaterThan(tester.getTopLeft(find.text('Cancel')).dy),
+        );
+        await tester.tap(find.text('Restore'));
+        expect(restored, isTrue);
+      },
     );
-    await tester.tap(find.text('Open'));
-    await tester.pumpAndSettle();
-    expect(
-      tester.getTopLeft(find.text('Restore')).dy,
-      greaterThan(tester.getTopLeft(find.text('Cancel')).dy),
-    );
-    await tester.tap(find.text('Restore'));
-    expect(restored, isTrue);
-  });
+  }
 }

@@ -22,7 +22,8 @@ done
 
 bridge=packages/native_bridge
 packages=("$bridge" packages/dart_not_native_bloc packages/dart_not_native_local_auth
-          packages/dart_not_native_camera packages/dart_not_native_maps .)
+          packages/dart_not_native_camera packages/dart_not_native_maps
+          packages/dart_not_native_riverpod .)
 required=("$bridge")
 if [[ "$mode" != --web ]]; then
   required=("${packages[@]}" tool/compatibility)

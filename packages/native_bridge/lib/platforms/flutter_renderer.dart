@@ -1875,22 +1875,27 @@ class FlutterUIRenderer
         ),
         if (pinned != null) ...[
           const SizedBox(height: 16),
-          // Long translations and large text can make the actions wider
-          // than a phone. Keep every action reachable by stacking them.
-          if (pinned.type == 'Row')
-            OverflowBar(
-              alignment: _mainAxis(pinned.props['mainAxisAlignment']),
-              spacing: _double(pinned.props['spacing']) ?? 0,
-              overflowSpacing: 8,
-              children: [
-                for (final action in pinned.children ?? const <WidgetNode>[])
-                  buildNode(action, context),
-              ],
-            )
-          else
-            buildNode(pinned, context),
+          _dialogActions(pinned, context),
         ],
       ],
+    );
+  }
+
+  /// Stack wide actions even when UIBuilder.dialog wraps the row in padding.
+  Widget _dialogActions(WidgetNode node, BuildContext context) {
+    final children = node.children ?? const <WidgetNode>[];
+    if (node.type == 'Padding' && children.length == 1) {
+      return Padding(
+        padding: _insets(node.props),
+        child: _dialogActions(children.single, context),
+      );
+    }
+    if (node.type != 'Row') return buildNode(node, context);
+    return OverflowBar(
+      alignment: _mainAxis(node.props['mainAxisAlignment']),
+      spacing: _double(node.props['spacing']) ?? 0,
+      overflowSpacing: 8,
+      children: [for (final action in children) buildNode(action, context)],
     );
   }
 

@@ -1572,9 +1572,7 @@ class Radio<T> extends Widget {
   WidgetNode _render(_Owner owner) {
     final bindings = EventBindings.required;
     final eventId = bindings.allocate(key: _idOf(key));
-    final group = owner
-        ._context()
-        .getInheritedWidgetOfExactType<RadioGroup<T>>();
+    final group = _radioGroup<T>(owner);
     final changed = group == null ? onChanged : group.onChanged;
     final selected = value == (group == null ? groupValue : group.groupValue);
     if (changed != null) {
@@ -1936,8 +1934,9 @@ class SegmentedButton<T> extends StatelessWidget {
       if (!multiSelectionEnabled) next.clear();
       next.add(value);
     }
-    if (next.isNotEmpty || emptySelectionAllowed)
+    if (next.isNotEmpty || emptySelectionAllowed) {
       onSelectionChanged?.call(next);
+    }
   }
 
   @override

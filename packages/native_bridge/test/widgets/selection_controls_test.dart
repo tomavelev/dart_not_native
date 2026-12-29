@@ -26,6 +26,36 @@ void main() {
     expect(changes, [null, 2]);
   });
 
+  test('radios skip nested groups with a narrower value type', () async {
+    final numbers = <num?>[];
+    final integers = <int?>[];
+    final app = AppTester.widget(
+      RadioGroup<num>(
+        groupValue: 1.5,
+        onChanged: numbers.add,
+        child: RadioGroup<int>(
+          groupValue: 2,
+          onChanged: integers.add,
+          child: const Column(
+            children: [
+              Radio<num>(value: 1.5, toggleable: true),
+              RadioListTile<num>(value: 2.5, title: Text('Two and a half')),
+              Radio<int>(value: 3),
+            ],
+          ),
+        ),
+      ),
+    );
+    addTearDown(app.app.unmount);
+    final radios = app.ofType('Radio');
+    expect(radios.map((r) => r.props['selected']), [true, false, false]);
+    for (final radio in radios) {
+      await app.tapEvent(radio.props['eventId'] as String);
+    }
+    expect(numbers, [null, 2.5]);
+    expect(integers, [3]);
+  });
+
   for (final multi in [false, true]) {
     test(
       'segments preserve the input set and enforce selection (multi=$multi)',

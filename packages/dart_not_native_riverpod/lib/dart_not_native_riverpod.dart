@@ -24,16 +24,29 @@ class ProviderScope extends StatefulWidget {
 }
 
 class _ScopeState extends State<ProviderScope> {
-  late final container = ProviderContainer(
-    parent: context.getInheritedWidgetOfExactType<_Scope>()?.container,
-    overrides: widget.overrides,
-  );
+  ProviderContainer? _parent;
+  ProviderContainer? _container;
+
   @override
-  Widget build(BuildContext context) => _Scope(container, widget.child);
+  Widget build(BuildContext context) {
+    final parent = context.getInheritedWidgetOfExactType<_Scope>()?.container;
+    // A keyed scope can survive a move to a different provider tree.
+    // The old parent owns its descendants and may dispose them this frame.
+    if (!identical(_parent, parent)) {
+      _container?.dispose();
+      _container = null;
+      _parent = parent;
+    }
+    final container = _container ??= ProviderContainer(
+      parent: parent,
+      overrides: widget.overrides,
+    );
+    return _Scope(container, widget.child);
+  }
 
   @override
   void dispose() {
-    container.dispose();
+    _container?.dispose();
     super.dispose();
   }
 }
