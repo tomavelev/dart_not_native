@@ -24,6 +24,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  characters: ^1.4.0
   ffi: ^2.1.0
   web: ^1.1.0
     # FFI only needed for mobile platforms

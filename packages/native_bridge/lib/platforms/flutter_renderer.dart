@@ -3290,7 +3290,12 @@ class _NodeTextFieldState extends State<_NodeTextField> {
       onTap: p['tappable'] == true
           ? () => widget.renderer.handleEvent('${_eventId}_tap', const {})
           : null,
-      maxLength: FlutterUIRenderer._double(p['maxLength'])?.toInt(),
+      maxLength: FlutterUIRenderer._double(
+        p['counterMaxLength'] ?? p['maxLength'],
+      )?.toInt(),
+      maxLengthEnforcement: p['counterMaxLength'] != null
+          ? MaxLengthEnforcement.none
+          : null,
       textCapitalization: switch (p['textCapitalization']) {
         'words' => TextCapitalization.words,
         'sentences' => TextCapitalization.sentences,

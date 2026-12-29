@@ -54,6 +54,8 @@ import 'dart:async';
 import 'dart:convert' show base64Encode, jsonDecode, jsonEncode;
 import 'dart:math' as math;
 
+import 'package:characters/characters.dart';
+
 import 'forms/form.dart' as forms;
 import 'run_app.dart';
 import 'src/icon_data.dart';
