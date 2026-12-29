@@ -2552,6 +2552,23 @@ void main() {
       expect(app.heard.last.$2['width'], 500.0);
     });
 
+    testWidgets('keyboard changes reach a host with unchanged constraints', (
+      tester,
+    ) async {
+      final app = _ListeningApp([RendererEvents.viewport]);
+      for (final inset in [0.0, 200.0, 200.0]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: MediaQueryData(viewInsets: EdgeInsets.only(bottom: inset)),
+              child: NativeUIAppHost(app: app),
+            ),
+          ),
+        );
+      }
+      expect(app.heard.map((e) => e.$2['keyboardInset']), [0.0, 200.0]);
+    });
+
     testWidgets('keys are named the way KeyboardEvent.key names them', (
       tester,
     ) async {
