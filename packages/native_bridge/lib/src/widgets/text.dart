@@ -483,6 +483,9 @@ WidgetNode _textNode(
           'longPressEventId': ?event(onLongPress, index, '.long'),
           if (runStyle?.color != null) 'color': runStyle!.color!._hex,
           if (runStyle?.fontSize != null) 'fontSize': runStyle!.fontSize,
+          // Omit inherited spacing but preserve an explicit opt-out.
+          if (runStyle?.fontFeatures != null)
+            'tabularFigures': runStyle!._tabularFigures,
           if (runStyle?.fontWeight != null)
             'fontWeight': runStyle!.fontWeight!.value,
           if (runStyle?.decoration != null)
@@ -514,6 +517,7 @@ WidgetNode _textNode(
         : (fit == TextOverflow.ellipsis ? 'ellipsis' : 'clip'),
     textAlign: _textAlignName(textAlign ?? inherited?.textAlign, owner),
     letterSpacing: effective?.letterSpacing,
+    tabularFigures: effective?._tabularFigures ?? false,
     lineHeight: effective?.height,
     fontFamily: effective?.fontFamily,
     italic: effective?.fontStyle == FontStyle.italic,

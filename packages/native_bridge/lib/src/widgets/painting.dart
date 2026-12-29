@@ -3212,8 +3212,8 @@ class VisualDensity {
   int get hashCode => Object.hash(horizontal, vertical);
 }
 
-/// An OpenType feature (`tnum`, `smcp`). Accepted so a `TextStyle` written for
-/// Flutter compiles; no renderer is told about it.
+/// An OpenType feature. Text renderers currently honor tabular figures
+/// (`tnum`). Other features are retained on the style for compatibility.
 class FontFeature {
   const FontFeature(this.feature, [this.value = 1]);
   const FontFeature.enable(this.feature) : value = 1;

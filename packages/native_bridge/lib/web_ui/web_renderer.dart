@@ -1995,6 +1995,9 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
       _style(text, 'display', 'block');
       _style(text, 'text-align', align);
     }
+    if (p['tabularFigures'] == true) {
+      _style(text, 'font-variant-numeric', 'tabular-nums');
+    }
     final spacing = _num(p['letterSpacing']);
     if (spacing != null) _style(text, 'letter-spacing', '${spacing}px');
     final lineHeight = _num(p['lineHeight']);
@@ -2136,6 +2139,9 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
 
   /// The styling a text node and one of its runs have in common.
   void _applyRunStyle(web.Element text, Map<String, dynamic> p) {
+    if (p['tabularFigures'] case final bool enabled) {
+      _style(text, 'font-variant-numeric', enabled ? 'tabular-nums' : 'normal');
+    }
     final size = _num(p['fontSize']);
     if (size != null) _style(text, 'font-size', '${size}px');
     final weight = p['fontWeight'];

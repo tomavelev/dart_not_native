@@ -148,8 +148,19 @@ class TextStyle {
   /// Accepted for compatibility: no renderer draws a shadow under text.
   final List<Shadow>? shadows;
 
-  /// Accepted for compatibility - see [FontFeature].
+  /// See [FontFeature] for the features supported by text renderers.
   final List<FontFeature>? fontFeatures;
+
+  bool get _tabularFigures {
+    final features = fontFeatures;
+    if (features == null) return false;
+    for (final feature in features.reversed) {
+      if (feature.feature == 'tnum') return feature.value != 0;
+      if (feature.feature == 'pnum' && feature.value != 0) return false;
+    }
+    return false;
+  }
+
   final TextBaseline? textBaseline;
   final String? debugLabel;
 
@@ -295,6 +306,7 @@ class TextStyle {
       other.fontSize == fontSize &&
       other.fontWeight == fontWeight &&
       other.fontStyle == fontStyle &&
+      other._tabularFigures == _tabularFigures &&
       other.letterSpacing == letterSpacing &&
       other.wordSpacing == wordSpacing &&
       other.height == height &&
@@ -310,6 +322,7 @@ class TextStyle {
     fontSize,
     fontWeight,
     fontStyle,
+    _tabularFigures,
     letterSpacing,
     wordSpacing,
     height,

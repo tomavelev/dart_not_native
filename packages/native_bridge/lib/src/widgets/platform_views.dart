@@ -243,26 +243,109 @@ class WebView extends Widget {
   );
 }
 
-/// A small label chip. [color] is a `#RRGGBB` string; the named constructors are
-/// the semantic colors.
+/// A label at the top trailing corner of [child], or a standalone chip.
+/// Standalone string labels retain the design system's hex [color] and
+/// [outlined] styles. Widget labels inherit the badge text color.
 class Badge extends Widget {
   const Badge({
     super.key,
-    required this.label,
+    Object? label,
     this.color,
     this.outlined = false,
-  });
-  const Badge.dot({super.key, this.color}) : label = null, outlined = false;
+    this.child,
+    this.backgroundColor,
+    this.textColor,
+    this.offset,
+    this.isLabelVisible = true,
+  }) : assert(label == null || label is String || label is Widget),
+       label = label is String ? label : null,
+       labelWidget = label is Widget ? label : null;
+
+  const Badge.dot({Key? key, String? color}) : this(key: key, color: color);
+
+  /// The original string label, when supplied.
   final String? label;
+
+  /// The widget passed as the label, when supplied.
+  final Widget? labelWidget;
   final String? color;
   final bool outlined;
+  final Widget? child;
+  final Color? backgroundColor;
+  final Color? textColor;
+  final Offset? offset;
+  final bool isLabelVisible;
+
   @override
   WidgetNode _render(_Owner owner) {
-    final text = label;
-    // A null colour follows the app theme's primary (filled by the renderer).
-    if (text == null) return DSBadge.dot(color: color);
-    if (outlined) return DSBadge.outlined(label: text, color: color);
-    return DSBadge.solid(label: text, color: color);
+    final value = label;
+    final target = child;
+    final id = _idOf(key);
+    if (!isLabelVisible) {
+      return target == null
+          ? UIBuilder.box(width: 0, height: 0)
+          : _passOn(owner, this, target);
+    }
+    if (target == null &&
+        labelWidget == null &&
+        backgroundColor == null &&
+        textColor == null) {
+      final chip = value == null
+          ? DSBadge.dot(color: color)
+          : outlined
+          ? DSBadge.outlined(label: value, color: color)
+          : DSBadge.solid(label: value, color: color);
+      return id == null ? chip : _withProps(chip, {'id': id});
+    }
+    final theme = _themeOf(owner);
+    final fill = backgroundColor?._hex ?? color ?? theme.colorScheme.error._hex;
+    final content = labelWidget ?? (value == null ? null : Text(value));
+    final dot = content == null;
+    final ink =
+        textColor ??
+        (outlined
+            ? backgroundColor ?? theme.colorScheme.error
+            : theme.colorScheme.onError);
+    final style = theme.textTheme.labelSmall ?? const TextStyle(fontSize: 11);
+    final mark = UIBuilder.box(
+      color: outlined ? null : fill,
+      borderColor: outlined ? fill : null,
+      borderWidth: outlined ? 1 : null,
+      borderRadius: 999,
+      width: dot ? 6 : null,
+      height: dot ? 6 : null,
+      minWidth: dot ? null : 16,
+      minHeight: dot ? null : 16,
+      padding: dot ? null : const [4, 0, 4, 0],
+      alignment: const [0, 0],
+      id: target == null ? id : null,
+      child: dot
+          ? null
+          : _renderChild(
+              owner,
+              DefaultTextStyle(
+                style: style.copyWith(color: ink),
+                child: content,
+              ),
+              'label',
+            ),
+    );
+    if (target == null) return mark;
+    final rtl = owner._direction == TextDirection.rtl;
+    final shift = offset ?? (dot ? Offset.zero : Offset(rtl ? -4 : 4, -4));
+    return UIBuilder.stack(
+      id: id,
+      clip: false,
+      children: [
+        _passOn(owner, this, target),
+        UIBuilder.positioned(
+          top: shift.dy,
+          left: rtl ? shift.dx : null,
+          right: rtl ? null : -shift.dx,
+          child: mark,
+        ),
+      ],
+    );
   }
 }
 

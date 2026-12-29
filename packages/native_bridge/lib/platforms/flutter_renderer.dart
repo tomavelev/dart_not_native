@@ -1006,6 +1006,9 @@ class FlutterUIRenderer
       color: _color(p['color']) ?? _textInForce ?? _textColor,
       decoration: _decoration(p['decoration']),
       letterSpacing: _double(p['letterSpacing']),
+      fontFeatures: p['tabularFigures'] == true
+          ? const [ui.FontFeature.tabularFigures()]
+          : null,
       // A multiple of the font size, which is how Flutter spells it too.
       height: _double(p['lineHeight']),
       fontFamily: family.$1,
@@ -1060,6 +1063,11 @@ class FlutterUIRenderer
                     style: TextStyle(
                       color: _color(span['color']),
                       fontSize: _double(span['fontSize']),
+                      fontFeatures: switch (span['tabularFigures']) {
+                        true => const [ui.FontFeature.tabularFigures()],
+                        false => const [ui.FontFeature.disable('tnum')],
+                        _ => null,
+                      },
                       fontWeight: _fontWeight(span['fontWeight']),
                       decoration: _decoration(span['decoration']),
                       fontStyle: span['italic'] == true

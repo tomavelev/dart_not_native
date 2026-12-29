@@ -42,6 +42,7 @@ import android.text.format.DateFormat
 import android.text.style.AbsoluteSizeSpan
 import android.text.style.ClickableSpan
 import android.text.style.ForegroundColorSpan
+import android.text.style.MetricAffectingSpan
 import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
 import android.text.style.UnderlineSpan
@@ -3339,6 +3340,7 @@ class NativeUIRenderer(
 
         // The tree gives letter spacing in logical pixels; a TextView takes it
         // in ems, which is that over the text size.
+        label.fontFeatureSettings = if (node["tabularFigures"] == true) "'tnum' 1" else null
         val spacing = pxf(node["letterSpacing"])
         label.letterSpacing = if (spacing != null && label.textSize > 0f) {
             spacing / label.textSize
@@ -3468,6 +3470,16 @@ class NativeUIRenderer(
             val end = text.length
             if (end == start) continue
             fun mark(what: Any) = text.setSpan(what, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            (span["tabularFigures"] as? Boolean)?.let { enabled ->
+                // Measurement and drawing must agree on each digit's advance.
+                mark(object : MetricAffectingSpan() {
+                    override fun updateMeasureState(paint: TextPaint) {
+                        paint.fontFeatureSettings = if (enabled) "'tnum' 1" else "'tnum' 0"
+                    }
+
+                    override fun updateDrawState(paint: TextPaint) = updateMeasureState(paint)
+                })
+            }
 
             // A widget in the line: room for its own view, which the text's
             // frame lays over it - or, with nowhere to put the view, a

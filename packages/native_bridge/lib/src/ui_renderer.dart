@@ -848,6 +848,7 @@ class UIBuilder {
     String? overflow,
     String? textAlign,
     double? letterSpacing,
+    bool tabularFigures = false,
     double? lineHeight,
     String? fontFamily,
     bool italic = false,
@@ -861,6 +862,7 @@ class UIBuilder {
       // 'left', 'center', 'right' or 'justify'; 'start' is the absence of one.
       if (textAlign != null) 'textAlign': textAlign,
       if (letterSpacing != null) 'letterSpacing': letterSpacing,
+      if (tabularFigures) 'tabularFigures': true,
       // A multiple of the font size, as CSS `line-height` and Flutter's
       // `TextStyle.height` both spell it.
       if (lineHeight != null) 'lineHeight': lineHeight,
