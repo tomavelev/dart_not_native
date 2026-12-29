@@ -101,6 +101,27 @@ void main() {
     expect(find.text('beneath'), findsNothing);
   }, variant: ios);
 
+  testWidgets(
+    'release uses the resized page width without another drag update',
+    (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(400, 600));
+      await mount(tester);
+      final finger = await tester.startGesture(const Offset(5, 300));
+      await finger.moveBy(const Offset(40, 0));
+      await tester.pump();
+      await finger.moveBy(const Offset(250, 0));
+      await tester.pump();
+      expect(tester.getTopLeft(find.text('top')).dx, greaterThan(200));
+      await tester.binding.setSurfaceSize(const Size(800, 600));
+      await tester.pump();
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(phases, ['start', 'cancel']);
+    },
+    variant: ios,
+  );
+
   testWidgets('a page in a frame moves alone, the frame staying still', (
     tester,
   ) async {

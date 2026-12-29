@@ -6625,7 +6625,7 @@ class _BackSwipeState extends State<_BackSwipe>
   /// swipe is under way.
   double? _moved;
 
-  // Measure at gesture start so an idle page supports intrinsic sizing.
+  // Measure during gesture callbacks so an idle page supports intrinsic sizing.
   double _swipeWidth = 0;
 
   /// Whether a swipe let go far enough, and the page beneath is coming.
@@ -6724,10 +6724,12 @@ class _BackSwipeState extends State<_BackSwipe>
     super.dispose();
   }
 
-  void _letGo(double width, double speed) {
+  void _letGo(double speed) {
     final moved = _moved;
     final eventId = _eventId;
     if (moved == null || eventId == null) return;
+    // A resize can occur between the last drag update and release.
+    final width = _swipeWidth = context.size!.width;
     final leave = widget.beneath != null && (moved > width / 2 || speed > 500);
     final from = moved;
     final to = leave ? width : 0.0;
@@ -6855,6 +6857,7 @@ class _BackSwipeState extends State<_BackSwipe>
               onHorizontalDragUpdate: (details) {
                 final now = _moved;
                 if (now == null || _settle.isAnimating) return;
+                _swipeWidth = context.size!.width;
                 setState(
                   () => _moved = (now + details.delta.dx * inward).clamp(
                     0,
@@ -6863,8 +6866,8 @@ class _BackSwipeState extends State<_BackSwipe>
                 );
               },
               onHorizontalDragEnd: (details) =>
-                  _letGo(_swipeWidth, (details.primaryVelocity ?? 0) * inward),
-              onHorizontalDragCancel: () => _letGo(_swipeWidth, 0),
+                  _letGo((details.primaryVelocity ?? 0) * inward),
+              onHorizontalDragCancel: () => _letGo(0),
             ),
           ),
       ],
