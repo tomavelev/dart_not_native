@@ -2344,6 +2344,7 @@ class FlutterUIRenderer
       final dragId = _optString(p['dragEventId']);
       final feedback = p['dragFeedback'];
       box = _NodeDraggable(
+        delayed: p['dragDelayed'] as bool?,
         data: dragData,
         feedback: feedback is Map
             ? Builder(
@@ -5146,10 +5147,12 @@ class _NodeDraggable extends StatefulWidget {
   const _NodeDraggable({
     required this.data,
     required this.child,
+    this.delayed,
     this.feedback,
     this.onDrag,
   });
 
+  final bool? delayed;
   final String data;
   final Widget child;
 
@@ -5201,7 +5204,7 @@ class _NodeDraggableState extends State<_NodeDraggable> {
           );
     return Listener(
       onPointerDown: (_) => _size = context.size,
-      child: _touch
+      child: (widget.delayed ?? _touch)
           ? LongPressDraggable<String>(
               data: widget.data,
               feedback: feedback,

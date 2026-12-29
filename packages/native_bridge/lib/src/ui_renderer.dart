@@ -1408,6 +1408,7 @@ class UIBuilder {
     bool ripple = false,
     String? dragData,
     WidgetNode? dragFeedback,
+    bool? dragDelayed,
     void Function(String phase, Map<String, dynamic> data)? onDrag,
     void Function(String data, double x, double y)? onDrop,
     void Function(bool over)? onDropHover,
@@ -1549,6 +1550,7 @@ class UIBuilder {
         if (pan != null && panAxis != null) 'panAxis': panAxis,
         if (ripple) 'ripple': true,
         if (dragData != null) 'dragData': dragData,
+        if (dragData != null && dragDelayed != null) 'dragDelayed': dragDelayed,
         // A tree of its own, built by the renderer when the drag begins and
         // not before: it is never laid out among the box's children.
         if (dragData != null && dragFeedback != null)

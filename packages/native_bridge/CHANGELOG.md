@@ -141,8 +141,11 @@ Found in a migrated app's home screen and lists:
   widths. A column is a stated width or a share of the rest: nothing here
   measures a cell, so `IntrinsicColumnWidth` is a share too.
 - `ReorderableListView` and `.builder`, on the platform's drag and drop.
-  The whole row is what is held; the rows do not part to show where it
-  will land. Both constructors take exactly one reorder callback.
+  By default a drag starts from the whole row. With
+  `buildDefaultDragHandles: false`, only an enabled handle can start one.
+  The Flutter host distinguishes immediate and long-press handles. Other
+  renderers use their platform drag timing. Long vertical builder lists
+  without headers or footers can now use the same windowing as ListView. Both constructors take exactly one reorder callback.
   `onReorderItem` receives the final index after removal. The legacy
   `onReorder` keeps its original index convention and is now nullable
   for callers that read the callback directly.

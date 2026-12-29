@@ -477,6 +477,11 @@ class Draggable<T extends Object> extends Widget {
   final void Function(DraggableDetails details)? onDragEnd;
   final VoidCallback? onDragCompleted;
 
+  bool? get _dragDelayed => null;
+
+  WidgetNode? _dragFeedback(_Owner owner) =>
+      _withoutIds(_renderChild(owner, feedback, 'feedback'));
+
   @override
   WidgetNode _render(_Owner owner) {
     final node = _passOn(owner, this, child);
@@ -490,7 +495,8 @@ class Draggable<T extends Object> extends Widget {
     final away = childWhenDragging;
     return UIBuilder.box(
       dragData: token,
-      dragFeedback: _withoutIds(_renderChild(owner, feedback, 'feedback')),
+      dragFeedback: _dragFeedback(owner),
+      dragDelayed: _dragDelayed,
       // Heard whether or not the app listens: a target under the drag says
       // what is over it from the drags in the air.
       onDrag: (phase, data) => _dragged(owner, token, phase, data),
