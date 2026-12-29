@@ -3174,9 +3174,7 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     final multiline = (_num(p['maxLines']) ?? 1) > 1;
     final parts = kit.textField(multiline: multiline);
     final input = parts.input;
-    if (multiline) {
-      input.setAttribute('rows', '${_num(p['maxLines'])!.toInt()}');
-    } else {
+    if (!multiline) {
       input.setAttribute(
         'type',
         p['obscureText'] == true ? 'password' : 'text',
@@ -3877,6 +3875,13 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
       // this while the caret is in the field.
       final type = p['obscureText'] == true ? 'password' : 'text';
       if (input.getAttribute('type') != type) input.setAttribute('type', type);
+    } else {
+      final maximum = _num(p['maxLines'])!.toInt();
+      final minimum = _num(p['minLines'])?.toInt().clamp(1, maximum);
+      input.setAttribute('rows', '${minimum ?? maximum}');
+      _set(input, 'field-sizing', minimum == null ? null : 'content');
+      _set(input, 'min-height', minimum == null ? null : '${minimum}lh');
+      _set(input, 'max-height', minimum == null ? null : '${maximum}lh');
     }
     // Which keyboard a touch device raises. `inputmode` rather than the
     // input's `type`: an email or number input refuses the selection calls a

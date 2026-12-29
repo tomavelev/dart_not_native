@@ -914,8 +914,8 @@ typedef IndexedWidgetBuilder = Widget Function(BuildContext context, int index);
 ///   list measures its rows instead and needs no height; this one is told,
 ///   because a renderer on the other side of a channel is holding twenty rows
 ///   out of ten thousand and cannot measure the rest.
-/// * Without one, every row is built and the platform's scroller scrolls
-///   them. Right for a list of dozens; give a list of thousands a row height.
+/// * Without an extent, long lists measure each visible window. Reversed
+///   lists use windows on hosts implementing [ReversedLazyListHost].
 class ListView extends Widget {
   const ListView({
     super.key,
@@ -1008,12 +1008,15 @@ class ListView extends Widget {
     final windowed =
         builder != null &&
         count != null &&
-        // Rows of no stated height are measured as they come; a short list
-        // of them is built whole, as it always was.
-        (sized ? separatorBuilder == null : count > _measuredFrom) &&
+        // A reversed history grows by appending older pages. Keep the same
+        // scroller from the first page so crossing the measurement threshold
+        // cannot lose the reading position or the heights already measured.
+        (reverse
+            ? owner.host.renderer is ReversedLazyListHost &&
+                  (!sized || separatorBuilder == null)
+            : sized ? separatorBuilder == null : count > _measuredFrom) &&
         vertical &&
         !shrinkWrap &&
-        !reverse &&
         !(physics?._never ?? false) &&
         owner._scrollDepth == 0 &&
         !owner._unboundedHeight;
@@ -1053,9 +1056,12 @@ class ListView extends Widget {
                       ? UIBuilder.box(height: extent, child: row)
                       : UIBuilder.box(width: extent, child: row),
               ];
+        // A Scroll reverses its origin. The list also reverses row order
+        // so index zero sits at that origin, even for a short conversation.
+        final ordered = reverse ? sized.reversed.toList() : sized;
         return vertical
-            ? UIBuilder.column(crossAxisAlignment: 'stretch', children: sized)
-            : UIBuilder.row(crossAxisAlignment: 'stretch', children: sized);
+            ? UIBuilder.column(crossAxisAlignment: 'stretch', children: ordered)
+            : UIBuilder.row(crossAxisAlignment: 'stretch', children: ordered);
       },
     );
   }
@@ -1142,6 +1148,7 @@ class ListView extends Widget {
               ? null
               : (index) => extentBuilder(index, dimensions) ?? 0,
           measured: extent == null && extentBuilder == null,
+          reverse: reverse,
           itemBuilder: (index) => owner.inSlot(index, () {
             final row =
                 builder(owner._context(), index) ?? const SizedBox.shrink();

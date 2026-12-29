@@ -30,6 +30,26 @@ void main() {
     return (root.querySelector('input')! as web.HTMLElement).style;
   }
 
+  test('a composer grows within bounds and resets on the same textarea', () async {
+    Future<void> draw(int? min) => renderer.render(WidgetNode(
+      type: 'TextField',
+      props: {'eventId': 'composer', 'maxLines': 4, 'minLines': min},
+    ));
+    await draw(1);
+    final field = root.querySelector('textarea')! as web.HTMLTextAreaElement;
+    expect(field.rows, 1);
+    expect(field.style.getPropertyValue('field-sizing'), 'content');
+    final initial = field.offsetHeight;
+    field.value = 'first\nsecond\nthird\nfourth';
+    final full = field.offsetHeight;
+    expect(full, greaterThan(initial));
+    field.value += '\nfifth';
+    expect(field.offsetHeight, full);
+    await draw(null);
+    expect(field.rows, 4);
+    expect(field.style.getPropertyValue('field-sizing'), isEmpty);
+  });
+
   test('password values stay out of markup across updates', () async {
     const props = {'obscureText': true, 'initialValue': 'private-example'};
     await show(props);

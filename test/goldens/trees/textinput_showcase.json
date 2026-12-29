@@ -318,7 +318,7 @@
                         "controllerId": 3,
                         "valueVersion": 0,
                         "maxLines": 3,
-                        "textInputAction": "done"
+                        "textInputAction": "newline"
                       },
                       "children": null
                     },

@@ -2503,7 +2503,8 @@ class NativeUIRenderer(
             if (oldNode["error"] != newNode["error"]) return false
         }
         if (oldNode["obscureText"] != newNode["obscureText"]) return false
-        if (oldNode["maxLines"] != newNode["maxLines"]) return false
+        if (oldNode["maxLines"] != newNode["maxLines"] ||
+            oldNode["minLines"] != newNode["minLines"]) return false
         // Which keyboard the field raises, and whether it takes typing at all,
         // are set as the editor is built - changing them under a focused field
         // restarts its input connection - so a field that changes kind is
@@ -4568,8 +4569,14 @@ class NativeUIRenderer(
             isEnabled = node["enabled"] != false
             tintCursor(this, node)
             val maxLines = (node["maxLines"] as? Number)?.toInt() ?: 1
-            setLines(maxLines)
             inputType = fieldInputType(node, maxLines)
+            val minimum = (node["minLines"] as? Number)?.toInt()
+            if (minimum == null) {
+                setLines(maxLines)
+            } else {
+                setMinLines(minimum.coerceIn(1, maxLines))
+                setMaxLines(maxLines)
+            }
             if (node["readOnly"] == true) {
                 // Shows its value and takes focus, but not typing: no key
                 // listener to turn keys into text, no keyboard raised, no

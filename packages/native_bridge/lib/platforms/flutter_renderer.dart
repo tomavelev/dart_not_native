@@ -45,7 +45,7 @@ import '../src/native_ui_app.dart';
 /// and caret while the app re-renders around it; so do the scroll controllers
 /// of lazy lists, so a list keeps its offset.
 class FlutterUIRenderer
-    implements NativeUIRenderer, HasFrameProbe, FlutterViewAdapterHost {
+    implements NativeUIRenderer, HasFrameProbe, FlutterViewAdapterHost, ReversedLazyListHost {
   FlutterUIRenderer({this.onTreeChanged, this.theme = AppTheme.fallback});
 
   /// Called after every render; the host widget rebuilds from it.
@@ -1251,31 +1251,28 @@ class FlutterUIRenderer
             }
             return child;
           };
-    final image =
-        src.startsWith('http://') ||
-            src.startsWith('https://') ||
-            src.startsWith('data:')
-        ? Image.network(
-            src,
-            width: width,
-            height: height,
-            fit: fit,
-            color: tint,
-            colorBlendMode: tint == null ? null : blend,
-            frameBuilder: whileLoading,
-            loadingBuilder: onProgress,
-            errorBuilder: onError,
-          )
-        : Image.asset(
-            src,
-            width: width,
-            height: height,
-            fit: fit,
-            color: tint,
-            colorBlendMode: tint == null ? null : blend,
-            frameBuilder: whileLoading,
-            errorBuilder: onError,
-          );
+    final cacheWidth = _double(p['cacheWidth'])?.toInt();
+    final cacheHeight = _double(p['cacheHeight'])?.toInt();
+    Image picture(ImageProvider provider) => Image(
+      image: ResizeImage.resizeIfNeeded(cacheWidth, cacheHeight, provider),
+      width: width,
+      height: height,
+      fit: fit,
+      color: tint,
+      colorBlendMode: tint == null ? null : blend,
+      frameBuilder: whileLoading,
+      loadingBuilder: onProgress,
+      errorBuilder: onError,
+    );
+
+    final Widget image;
+    if (src.startsWith('data:')) {
+      image = _InlineImage(src: src, buildImage: picture, onError: onError);
+    } else if (src.startsWith('http://') || src.startsWith('https://')) {
+      image = picture(NetworkImage(src));
+    } else {
+      image = picture(AssetImage(src));
+    }
 
     final shown = Semantics(label: alt, image: true, child: image);
     if (!fills) return shown;
@@ -3185,6 +3182,43 @@ class FlutterUIRenderer
   };
 }
 
+/// Keep the byte buffer stable across rebuilds. MemoryImage uses its
+/// identity as the cache key. Release it when the row leaves the tree.
+class _InlineImage extends StatefulWidget {
+  const _InlineImage({
+    required this.src,
+    required this.buildImage,
+    required this.onError,
+  });
+
+  final String src;
+  final Widget Function(ImageProvider) buildImage;
+  final ImageErrorWidgetBuilder onError;
+
+  @override
+  State<_InlineImage> createState() => _InlineImageState();
+}
+
+class _InlineImageState extends State<_InlineImage> {
+  MemoryImage? _provider;
+
+  @override
+  void didUpdateWidget(_InlineImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.src != widget.src) _provider = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    try {
+      _provider ??= MemoryImage(UriData.parse(widget.src).contentAsBytes());
+    } on FormatException catch (error, stack) {
+      return widget.onError(context, error, stack);
+    }
+    return widget.buildImage(_provider!);
+  }
+}
+
 /// A text field that keeps its controller and reports focus changes.
 class _NodeTextField extends StatefulWidget {
   const _NodeTextField({required this.renderer, required this.props});
@@ -3300,6 +3334,9 @@ class _NodeTextFieldState extends State<_NodeTextField> {
     final maxLines = (FlutterUIRenderer._double(p['maxLines']) ?? 1).toInt();
 
     final advances = p['textInputAction'] == 'next';
+    final newline = p['textInputAction'] == 'newline' &&
+        maxLines > 1 && p['obscureText'] != true;
+    final minLines = FlutterUIRenderer._double(p['minLines'])?.toInt();
     final label = FlutterUIRenderer._optString(p['label']);
     // A label floats in the outline unless the app asked for it above the
     // field, which is the other renderers' plain-label layout; Flutter draws
@@ -3316,9 +3353,14 @@ class _NodeTextFieldState extends State<_NodeTextField> {
       autocorrect: p['autocorrect'] != false,
       enableSuggestions: p['enableSuggestions'] != false,
       maxLines: p['obscureText'] == true ? 1 : maxLines,
+      minLines: p['obscureText'] == true ? null : minLines?.clamp(1, maxLines),
       cursorColor: FlutterUIRenderer._color(p['cursorColor']),
       // EditableText already moves focus for Next before calling onSubmitted.
-      textInputAction: advances ? TextInputAction.next : TextInputAction.done,
+      textInputAction: advances
+          ? TextInputAction.next
+          : newline
+          ? TextInputAction.newline
+          : TextInputAction.done,
       keyboardType: switch (p['keyboardType']) {
         'number' => TextInputType.number,
         'decimal' => const TextInputType.numberWithOptions(decimal: true),
@@ -4132,6 +4174,8 @@ class _NodeLazyList extends StatefulWidget {
 class _NodeLazyListState extends State<_NodeLazyList> {
   late final _LazyListController _controller;
 
+  bool get _reverse => widget.props['reverse'] == true;
+
   String get _listId => FlutterUIRenderer._string(widget.props['id']);
 
   int get _itemCount => math
@@ -4170,23 +4214,25 @@ class _NodeLazyListState extends State<_NodeLazyList> {
   }
 
   /// The row first on screen before a new window, and where it was against
-  /// the top: kept there after the frame, so the heights above it being put
+  /// the leading edge: kept there after the frame, so the heights above it being put
   /// right do not move what is being read.
   (int, double)? _anchor;
 
-  double? _screenTopOf(int index) {
+  double? _leadingEdgeOf(int index) {
     final row = _rowKeys[index]?.currentContext?.findRenderObject();
     final list = context.findRenderObject();
     if (row is! RenderBox || list is! RenderBox || !row.attached || !list.attached) {
       return null;
     }
-    return row.localToGlobal(Offset.zero).dy - list.localToGlobal(Offset.zero).dy;
+    final top = row.localToGlobal(Offset.zero).dy -
+        list.localToGlobal(Offset.zero).dy;
+    return _reverse ? list.size.height - top - row.size.height : top;
   }
 
   void _noteAnchor() {
     _anchor = null;
     for (final index in (_rowKeys.keys.toList()..sort())) {
-      final top = _screenTopOf(index);
+      final top = _leadingEdgeOf(index);
       final row = _rowKeys[index]?.currentContext?.findRenderObject();
       if (top == null || row is! RenderBox) continue;
       if (top + row.size.height > 0) {
@@ -4199,7 +4245,7 @@ class _NodeLazyListState extends State<_NodeLazyList> {
       final anchor = _anchor;
       _anchor = null;
       if (!mounted || anchor == null || !_controller.hasClients) return;
-      final now = _screenTopOf(anchor.$1);
+      final now = _leadingEdgeOf(anchor.$1);
       if (now == null) return;
       final moved = now - anchor.$2;
       if (moved.abs() > 0.5) {
@@ -4280,8 +4326,8 @@ class _NodeLazyListState extends State<_NodeLazyList> {
       return;
     }
 
-    // Counted from the first row, which starts below the list's padding.
-    final scrolled = position.pixels - (_padding?.top ?? 0);
+    final leadingPadding = _reverse ? _padding?.bottom : _padding?.top;
+    final scrolled = position.pixels - (leadingPadding ?? 0);
     final offset = math.max(0.0, scrolled);
     if (_rowExtents.isNotEmpty) {
       widget.renderer._reportOffset(
@@ -4326,6 +4372,7 @@ class _NodeLazyListState extends State<_NodeLazyList> {
       child: rowExtents.isEmpty
           ? ListView.builder(
               controller: _controller,
+              reverse: _reverse,
               padding: _padding,
               physics: physics,
               itemCount: _itemCount,
@@ -4347,17 +4394,20 @@ class _NodeLazyListState extends State<_NodeLazyList> {
           : widget.props['measureEventId'] is String
           ? SingleChildScrollView(
               controller: _controller,
+              reverse: _reverse,
               padding: _padding,
               physics: physics,
               child: _measuredRows(context, rows, rowExtents, start),
             )
           : SingleChildScrollView(
               controller: _controller,
+              reverse: _reverse,
               padding: _padding,
               physics: physics,
               child: SizedBox(
                 height: FlutterUIRenderer._double(widget.props['totalExtent']),
                 child: Column(
+                  verticalDirection: _reverse ? VerticalDirection.up : VerticalDirection.down,
                   children: [
                     SizedBox(
                       height:
@@ -4409,6 +4459,7 @@ class _NodeLazyListState extends State<_NodeLazyList> {
     _rowKeys.removeWhere((index, _) => index < start || index >= start + rows.length);
     WidgetsBinding.instance.addPostFrameCallback((_) => _sendHeights(start, guessed));
     return Column(
+      verticalDirection: _reverse ? VerticalDirection.up : VerticalDirection.down,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(height: before),

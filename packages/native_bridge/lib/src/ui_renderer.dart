@@ -180,6 +180,10 @@ abstract final class RendererEvents {
   static const String lifecycle = 'dnn:lifecycle';
 }
 
+/// Supports lazy windows whose first row is at the bottom of the viewport.
+/// Range events and offsets count from that edge.
+abstract interface class ReversedLazyListHost {}
+
 /// Native renderer interface
 /// Implementations handle platform-specific rendering (Web, Android, iOS)
 abstract class NativeUIRenderer {
@@ -913,6 +917,8 @@ class UIBuilder {
     required String alt,
     double? width,
     double? height,
+    int? cacheWidth,
+    int? cacheHeight,
     bool fillWidth = false,
     String fit = 'cover',
     String? color,
@@ -942,6 +948,8 @@ class UIBuilder {
       type: 'Image',
       props: {
         'src': src,
+        if (cacheWidth != null && cacheWidth > 0) 'cacheWidth': cacheWidth,
+        if (cacheHeight != null && cacheHeight > 0) 'cacheHeight': cacheHeight,
         'alt': alt,
         if (width != null) 'width': width,
         if (height != null) 'height': height,
@@ -2281,6 +2289,7 @@ class UIBuilder {
     onScroll,
     String? linkSource,
     bool measured = false,
+    bool reverse = false,
   }) {
     // Rows that say no height of their own are measured by the renderer.
     String? measureEventId;
@@ -2358,6 +2367,7 @@ class UIBuilder {
       props: {
         'id': id,
         'itemCount': itemCount,
+        if (reverse) 'reverse': true,
         if (itemExtent != null) 'itemExtent': itemExtent,
         // Rows of their own heights: the window's own heights, where the
         // window starts, and how tall the whole list is - which is everything

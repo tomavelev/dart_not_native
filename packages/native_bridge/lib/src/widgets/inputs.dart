@@ -918,9 +918,13 @@ class TextField extends Widget {
         if (focusNode._version > 0 && !focusNode._wanted)
           'focusRequested': false,
         'maxLines': maxLines ?? math.max(minLines ?? 1, 4),
-        'textInputAction': textInputAction == TextInputAction.next
-            ? 'next'
-            : 'done',
+        if (minLines != null) 'minLines': minLines,
+        'textInputAction': switch (textInputAction) {
+          TextInputAction.next => 'next',
+          TextInputAction.newline => 'newline',
+          null when maxLines != 1 && !obscureText => 'newline',
+          _ => 'done',
+        },
         if (keyboard != null && keyboard != 'text') 'keyboardType': keyboard,
         if (readOnly) 'readOnly': true,
         if (tap != null) 'tappable': true,
