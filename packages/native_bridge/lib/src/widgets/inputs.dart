@@ -789,7 +789,13 @@ class TextField extends Widget {
         }
         if (limitAfterFormatting) {
           final text = next.text.characters.take(limit).toString();
-          if (text.length < next.text.length) {
+          if (text.length < next.text.length &&
+              previous.composing.isCollapsed &&
+              previous.selection.isCollapsed &&
+              previous.text.characters.length == limit) {
+            // Reject an insertion at capacity instead of deleting the suffix.
+            next = previous;
+          } else if (text.length < next.text.length) {
             final selection = next.selection;
             next = TextEditingValue(
               text: text,

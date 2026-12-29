@@ -4471,8 +4471,8 @@ class NativeUIAppHost extends StatefulWidget {
 
 class NativeUIAppHostState extends State<NativeUIAppHost>
     with WidgetsBindingObserver {
-  late final FlutterUIRenderer renderer;
-  late final NativeUIApp _mountedApp = widget.app;
+  late FlutterUIRenderer _renderer;
+  FlutterUIRenderer get renderer => _renderer;
 
   /// The viewport and the lifecycle state last sent, so each is sent when it
   /// changes rather than on every build.
@@ -4486,10 +4486,28 @@ class NativeUIAppHostState extends State<NativeUIAppHost>
   @override
   void initState() {
     super.initState();
-    renderer = FlutterUIRenderer(onTreeChanged: _rebuild, theme: widget.theme);
-    _mountedApp.mount(renderer);
+    _mountApp();
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  void _mountApp() {
+    _renderer = FlutterUIRenderer(onTreeChanged: _rebuild, theme: widget.theme);
+    widget.app.mount(renderer);
+  }
+
+  @override
+  void didUpdateWidget(NativeUIAppHost oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.app, widget.app)) return;
+    final previous = renderer;
+    oldWidget.app.unmount();
+    // The old subtree still owns listeners on the renderer's controllers
+    // until Flutter removes it at the end of this frame.
+    SchedulerBinding.instance.addPostFrameCallback((_) => previous.dispose());
+    _sentViewport = null;
+    _sentLifecycle = null;
+    _mountApp();
   }
 
   @override
@@ -4504,7 +4522,7 @@ class NativeUIAppHostState extends State<NativeUIAppHost>
     // Hot reload replaces build() but changes no state, so nothing would ask
     // the app to paint again. Rendering here makes an edit show up the way it
     // does in an ordinary Flutter app.
-    _mountedApp.render();
+    widget.app.render();
   }
 
   void _rebuild() {
@@ -4630,7 +4648,7 @@ class NativeUIAppHostState extends State<NativeUIAppHost>
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
     WidgetsBinding.instance.removeObserver(this);
-    _mountedApp.unmount();
+    widget.app.unmount();
     renderer.dispose();
     super.dispose();
   }
@@ -4639,7 +4657,7 @@ class NativeUIAppHostState extends State<NativeUIAppHost>
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       _reportViewport(context, constraints);
-      return renderer.build(context);
+      return KeyedSubtree(key: ObjectKey(renderer), child: renderer.build(context));
     },
   );
 }

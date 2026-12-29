@@ -16,8 +16,28 @@ void main() {
     );
     addTearDown(ui.app.unmount);
     await ui.tap('trip');
-    await ui.tapEvent(ui.eventIds.single);
+    expect(ui.eventIdOf('trip'), ui.eventIds.single);
+    await ui.tapEvent(ui.eventIdOf('trip'));
     expect(taps, 2);
+  });
+
+  testWidgets('replacing the app unmounts only the previous instance', (
+    tester,
+  ) async {
+    var disposed = 0;
+    final first = dnn.hostApp(_Probe(() => disposed++));
+    final next = dnn.hostApp(const dnn.Text('Replacement'));
+    await tester.pumpWidget(MaterialApp(home: NativeUIAppHost(app: first)));
+    await tester.pumpWidget(MaterialApp(home: NativeUIAppHost(app: first)));
+    expect(disposed, 0);
+    await tester.pumpWidget(MaterialApp(home: NativeUIAppHost(app: next)));
+    await tester.pumpAndSettle();
+    expect(disposed, 1);
+    expect(first.isMounted, isFalse);
+    expect(next.isMounted, isTrue);
+    expect(find.text('Replacement'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(next.isMounted, isFalse);
   });
 
   testWidgets('removing the Flutter host disposes framework state', (

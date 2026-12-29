@@ -25,6 +25,34 @@ void main() {
     },
   );
 
+  test('inserting at capacity preserves the suffix and caret', () async {
+    final edits = <String>[];
+    final controller = dnn.TextEditingController(text: '123')
+      ..selection = const dnn.TextSelection.collapsed(offset: 1);
+    addTearDown(controller.dispose);
+    final ui = AppTester.widget(
+      dnn.TextField(
+        key: const dnn.ValueKey('field'),
+        controller: controller,
+        inputFormatters: [dnn.FilteringTextInputFormatter.digitsOnly],
+        maxLength: 3,
+        onChanged: edits.add,
+      ),
+    );
+    addTearDown(ui.app.unmount);
+    await ui.typeInto('field', '1923');
+    expect(controller.text, '123');
+    expect(controller.selection.baseOffset, 1);
+    expect(edits, isEmpty);
+    controller.selection = const dnn.TextSelection(
+      baseOffset: 1,
+      extentOffset: 2,
+    );
+    await ui.typeInto('field', '19-3');
+    expect(controller.text, '193');
+    expect(edits, ['193']);
+  });
+
   testWidgets('pasted punctuation does not consume the length limit', (
     tester,
   ) async {
