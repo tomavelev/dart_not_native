@@ -4467,6 +4467,7 @@ class NativeUIAppHost extends StatefulWidget {
 class NativeUIAppHostState extends State<NativeUIAppHost>
     with WidgetsBindingObserver {
   late final FlutterUIRenderer renderer;
+  late final NativeUIApp _mountedApp = widget.app;
 
   /// The viewport and the lifecycle state last sent, so each is sent when it
   /// changes rather than on every build.
@@ -4481,7 +4482,7 @@ class NativeUIAppHostState extends State<NativeUIAppHost>
   void initState() {
     super.initState();
     renderer = FlutterUIRenderer(onTreeChanged: _rebuild, theme: widget.theme);
-    widget.app.mount(renderer);
+    _mountedApp.mount(renderer);
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_onKey);
   }
@@ -4498,7 +4499,7 @@ class NativeUIAppHostState extends State<NativeUIAppHost>
     // Hot reload replaces build() but changes no state, so nothing would ask
     // the app to paint again. Rendering here makes an edit show up the way it
     // does in an ordinary Flutter app.
-    widget.app.render();
+    _mountedApp.render();
   }
 
   void _rebuild() {
@@ -4624,6 +4625,7 @@ class NativeUIAppHostState extends State<NativeUIAppHost>
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
     WidgetsBinding.instance.removeObserver(this);
+    _mountedApp.unmount();
     renderer.dispose();
     super.dispose();
   }
