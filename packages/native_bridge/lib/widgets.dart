@@ -1200,6 +1200,9 @@ class _Owner {
   /// asking a screen that is gone to rebuild.
   void _dispose() {
     _alive = false;
+    _dragging.clear();
+    _dragData.clear();
+    _dropped.clear();
     for (final entry in _watched.entries) {
       entry.key.removeListener(entry.value);
     }
@@ -1240,20 +1243,15 @@ class _Owner {
   /// the wire holds a string, and a drop hands back the object it stood for.
   final Map<String, _Dragged> _dragData = {};
 
-  /// [_dragData] as the last build left it: what a target built before the
-  /// draggable in this build reads.
-  Map<String, _Dragged> _dragDataBefore = {};
-
   /// The shuttle builders of the heroes on screen, by tag, and as the last
   /// build left them: a hero with none of its own flies what the hero it
   /// flies from would have, as in Flutter.
   final Map<String, HeroFlightShuttleBuilder> _heroShuttles = {};
   Map<String, HeroFlightShuttleBuilder> _heroShuttlesBefore = {};
 
-  /// The tokens of the [Draggable]s in the air, and of those a target has
-  /// taken since they were picked up - which is how a drag's end knows
-  /// whether it was a drop.
-  final Set<String> _dragging = {};
+  /// Keep the original payload and end handler until release, even if a
+  /// windowed list stops building the source or recycles its position.
+  final Map<String, _Dragged> _dragging = {};
   final Set<String> _dropped = {};
 
   /// The dialogs and sheets open over the app, oldest first. Each is state: it
@@ -1428,6 +1426,9 @@ class _Owner {
       _nestedFab = false;
       _nestedBar = 0;
       var tree = _buildRoot();
+      for (final source in _dragging.values) {
+        EventBindings.required.on(source.endId, source.end);
+      }
       // A page that is not the whole screen is the part a swipe moves.
       final over = _beneathOver;
       final nested = [false];
@@ -1496,7 +1497,6 @@ class _Owner {
     _scrollDepth = 0;
     _scaffoldDepth = 0;
     _keyListeners.clear();
-    _dragDataBefore = Map.of(_dragData);
     _dragData.clear();
     _heroShuttlesBefore = Map.of(_heroShuttles);
     _heroShuttles.clear();

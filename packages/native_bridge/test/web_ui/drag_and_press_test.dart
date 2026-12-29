@@ -109,7 +109,10 @@ void main() {
   });
 
   group('a drag', () {
-    WidgetNode board({Map<String, dynamic>? feedback}) => UIBuilder.column(
+    WidgetNode board({
+      Map<String, dynamic>? feedback,
+      String dragId = 'drag',
+    }) => UIBuilder.column(
       crossAxisAlignment: 'start',
       children: [
         node('Box', {
@@ -117,7 +120,7 @@ void main() {
           'height': 60.0,
           'id': 'source',
           'dragData': 'card-7',
-          'dragEventId': 'drag',
+          'dragEventId': dragId,
           'dragFeedback': ?feedback,
         }),
         node('Box', {
@@ -152,6 +155,17 @@ void main() {
         expect(web.document.querySelector('.dnn-drag-feedback'), isNull);
       },
     );
+
+    test('release goes to the original source after a rebuild', () async {
+      listen(['drag_start', 'drag_end', 'other_end']);
+      await renderer.render(board());
+      final (x, y) = middle('source');
+      byId('source').dispatchEvent(pointer('pointerdown', x, y));
+      byId('source').dispatchEvent(pointer('pointermove', x + 10, y + 10));
+      await renderer.render(board(dragId: 'other'));
+      web.document.dispatchEvent(pointer('pointerup', x + 10, y + 10));
+      expect(heard(), ['drag_start', 'drag_end']);
+    });
 
     test('ends saying where the picture was, and how fast it went', () async {
       listen(['drag_start', 'drag_end', 'drop']);

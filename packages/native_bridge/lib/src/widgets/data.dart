@@ -1264,12 +1264,18 @@ class _ReorderableListViewState extends State<ReorderableListView> {
   /// How long - along the list - each row came out, by index, as the
   /// renderer reported: the size of the gap a row being moved needs.
   final Map<int, double> _lengths = {};
-  final Object _dragGroup = Object();
+  Object _dragGroup = Object();
+  int? _rowCount;
 
   @override
   Widget build(BuildContext context) {
     final widget = this.widget;
     final count = widget.children?.length ?? widget.itemCount!;
+    // An insertion or removal invalidates the indices of an in-flight drag.
+    if (_rowCount != count) {
+      _rowCount = count;
+      _dragGroup = Object();
+    }
     Widget rowAt(int index) {
       final child = widget.children?[index] ?? widget.itemBuilder!(context, index);
       return _ReorderRow(

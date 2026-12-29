@@ -422,7 +422,9 @@ String? _expandOfChild(WidgetNode? child) {
 
 /// What a [Draggable] is carrying, and who to tell when it lands.
 class _Dragged {
-  const _Dragged(this.data, this.onCompleted);
+  const _Dragged(this.data, this.onCompleted, this.endId, this.end);
+  final String endId;
+  final void Function(Map<String, dynamic>) end;
   final Object? data;
   final VoidCallback? onCompleted;
 }
@@ -489,51 +491,57 @@ class Draggable<T extends Object> extends Widget {
     // The wire carries a string; the object it stands for stays here, looked
     // up again when a target reports the drop.
     final token = _idOf(key) ?? owner._autoId('drag');
-    if (owner._hidden == 0) {
-      owner._dragData[token] = _Dragged(data, onDragCompleted);
-    }
+    late final _Dragged source;
     final away = childWhenDragging;
-    return UIBuilder.box(
+    final box = UIBuilder.box(
       dragData: token,
       dragFeedback: _dragFeedback(owner),
       dragDelayed: _dragDelayed,
       // Heard whether or not the app listens: a target under the drag says
       // what is over it from the drags in the air.
-      onDrag: (phase, data) => _dragged(owner, token, phase, data),
-      id: _idOf(key),
+      onDrag: (phase, event) {
+        if (phase == 'start') {
+          if (owner._dragging.containsKey(token)) return;
+          owner._dragging[token] = source;
+          owner._dropped.remove(token);
+          onDragStarted?.call();
+          if (away != null) owner._requestRebuild();
+        } else {
+          owner._dragging[token]?.end(event);
+        }
+      },
+      // A window can reuse positional event IDs while the drag is in flight.
+      id: token,
       // The box is the one the platform lifted a picture of; what it holds
       // in the meantime is the app's to say.
-      child: away != null && owner._dragging.contains(token)
+      child: away != null && owner._dragging.containsKey(token)
           ? _renderChild(owner, away, 'away')
           : node,
     );
+    source = _Dragged(
+      data,
+      onDragCompleted,
+      "${box.props['dragEventId']}_end",
+      (event) => _endDrag(owner, token, event),
+    );
+    if (owner._hidden == 0) owner._dragData[token] = source;
+    return box;
   }
 
-  void _dragged(
-    _Owner owner,
-    String token,
-    String phase,
-    Map<String, dynamic> data,
-  ) {
-    if (phase == 'start') {
-      if (!owner._dragging.add(token)) return;
-      owner._dropped.remove(token);
-      onDragStarted?.call();
-    } else {
-      if (!owner._dragging.remove(token)) return;
-      double n(String key) => (data[key] as num?)?.toDouble() ?? 0;
-      final offset = Offset(n('x'), n('y'));
-      final velocity = Velocity(pixelsPerSecond: Offset(n('vx'), n('vy')));
-      final accepted = owner._dropped.remove(token);
-      if (!accepted) onDraggableCanceled?.call(velocity, offset);
-      onDragEnd?.call(
-        DraggableDetails(
-          wasAccepted: accepted,
-          velocity: velocity,
-          offset: offset,
-        ),
-      );
-    }
+  void _endDrag(_Owner owner, String token, Map<String, dynamic> data) {
+    if (owner._dragging.remove(token) == null) return;
+    double n(String key) => (data[key] as num?)?.toDouble() ?? 0;
+    final offset = Offset(n('x'), n('y'));
+    final velocity = Velocity(pixelsPerSecond: Offset(n('vx'), n('vy')));
+    final accepted = owner._dropped.remove(token);
+    if (!accepted) onDraggableCanceled?.call(velocity, offset);
+    onDragEnd?.call(
+      DraggableDetails(
+        wasAccepted: accepted,
+        velocity: velocity,
+        offset: offset,
+      ),
+    );
     if (childWhenDragging != null) owner._requestRebuild();
   }
 }
@@ -624,7 +632,7 @@ class _DragTargetState<T extends Object> extends State<DragTarget<T>> {
   bool _hovering = false;
 
   void _drop(String token, double x, double y) {
-    final dragged = _owner?._dragData[token];
+    final dragged = _owner?._dragging[token] ?? _owner?._dragData[token];
     if (mounted && _hovering) setState(() => _hovering = false);
     final data = dragged?.data;
     // Something else was dropped here: another type's draggable, or a drag
@@ -648,10 +656,8 @@ class _DragTargetState<T extends Object> extends State<DragTarget<T>> {
   List<T?> _candidates(_Owner owner) {
     if (!_hovering) return <T?>[];
     final carried = [
-      for (final token in owner._dragging)
-        if ((owner._dragData[token] ?? owner._dragDataBefore[token])?.data
-            case final T data)
-          data,
+      for (final source in owner._dragging.values)
+        if (source.data case final T data) data,
     ];
     return carried.isEmpty ? <T?>[null] : carried;
   }
