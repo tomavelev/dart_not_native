@@ -4852,6 +4852,10 @@ class NativeUIRenderer(
         padding?.let { (l, t, r, b) -> field.setPadding(dp(l), dp(t), dp(r), dp(b)) }
     }
 
+    // Plain suffixes are drawn inside the editor. Replace their TalkBack
+    // action when the tooltip changes without retaining detached fields.
+    private val suffixActions = java.util.WeakHashMap<EditText, Int>()
+
     private fun styleField(node: Map<*, *>, layout: TextInputLayout?, field: EditText) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && node.containsKey("autofillHints")) {
             val hints = node["autofillHints"] as? List<*>
@@ -4886,6 +4890,17 @@ class NativeUIRenderer(
         if (layout == null) {
             field.setCompoundDrawablesRelativeWithIntrinsicBounds(prefix, null, suffix, null)
             field.compoundDrawablePadding = dp(8)
+            suffixActions.remove(field)?.let { ViewCompat.removeAccessibilityAction(field, it) }
+            val label = node["suffixTooltip"] as? String
+            val id = node["eventId"] as? String
+            if (suffix != null && node["suffixTappable"] == true && id != null && !label.isNullOrBlank()) {
+                suffixActions[field] = ViewCompat.addAccessibilityAction(field, label) { view, _ ->
+                    if (view.isEnabled) {
+                        sendEvent(id + "_suffix", emptyMap())
+                        true
+                    } else false
+                }
+            }
             return
         }
 
