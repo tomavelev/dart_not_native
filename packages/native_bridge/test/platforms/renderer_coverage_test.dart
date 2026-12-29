@@ -65,6 +65,30 @@ Set<String> handledTypes(
 }
 
 void main() {
+  test('plain Android fields replace the named suffix action on patch', () {
+    const path =
+        'android/src/main/kotlin/com/programtom/dart_not_native/NativeUIRenderer.kt';
+    final style = handlerBody(path, 'private fun styleField(');
+    final plain = style
+        .split('if (layout == null) {')
+        .last
+        .split('return')
+        .first;
+    expect(plain, contains('node["suffixTooltip"]'));
+    expect(plain, contains('node["suffixTappable"] == true'));
+    expect(plain, contains('ViewCompat.removeAccessibilityAction'));
+    expect(plain, contains('ViewCompat.addAccessibilityAction(field, label)'));
+    // A parent can block input without disabling the editor itself.
+    expect(
+      plain,
+      contains('view.isEnabled && !NodeAccessibility.pointerIgnored(view)'),
+    );
+    expect(plain, contains('sendEvent(id + "_suffix"'));
+    final patch = handlerBody(path, 'private fun patchTextField(');
+    expect(patch, contains('"suffixTooltip"'));
+    expect(patch, contains('styleField(newNode, layout, field)'));
+  });
+
   final renderers = <String, Set<String>>{
     'web (DOM)': handledTypes(
       'lib/web_ui/web_renderer.dart',
