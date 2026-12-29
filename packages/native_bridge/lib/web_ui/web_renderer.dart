@@ -6164,6 +6164,7 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
 
     final drag = _drag = _Drag(
       source: box,
+      dragId: state.props['dragEventId'],
       state: state,
       data: data,
       ghost: ghost,
@@ -6250,7 +6251,7 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     final still = event.timeStamp.toDouble() - drag.lastTime > 100;
     // After the drop, so that the app knows what became of the drag by the
     // time it hears that it is over.
-    final dragId = drag.state.props['dragEventId'];
+    final dragId = drag.dragId;
     if (dragId is String) {
       handleEvent('${dragId}_end', {
         ...at,
@@ -7246,6 +7247,7 @@ class _EdgeDrag {
 class _Drag {
   _Drag({
     required this.source,
+    required this.dragId,
     required this.state,
     required this.data,
     required this.ghost,
@@ -7255,6 +7257,7 @@ class _Drag {
   });
 
   final web.Element source;
+  final Object? dragId;
   final _NodeState state;
   final String data;
   final web.HTMLElement ghost;

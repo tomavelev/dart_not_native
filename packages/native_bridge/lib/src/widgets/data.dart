@@ -1166,8 +1166,8 @@ typedef ReorderCallback = void Function(int oldIndex, int newIndex);
 /// press on a touch screen) and dropped on the row whose place it takes.
 /// While it is over a row, the rows part there - a gap as tall as the row
 /// being moved opens on the side it will land - and close again when it
-/// moves on. There is no drag handle: the whole row is what is held, and it
-/// stays in its place, dimmed by the platform, until it is dropped.
+/// moves on. By default the whole row starts a drag. Set [buildDefaultDragHandles]
+/// to false to restrict drags to enabled [ReorderableDragStartListener]s.
 class ReorderableListView extends StatefulWidget {
   const ReorderableListView({
     super.key,
@@ -1242,9 +1242,9 @@ class ReorderableListView extends StatefulWidget {
   final bool shrinkWrap;
   final Axis scrollDirection;
 
-  /// Accepted and not carried: the whole row is what is held, and the
-  /// lifted picture is the row itself.
   final bool? primary;
+
+  /// When false, a row without an enabled handle cannot start a drag.
   final bool buildDefaultDragHandles;
   final Object? proxyDecorator;
 
@@ -1264,18 +1264,25 @@ class _ReorderableListViewState extends State<ReorderableListView> {
   /// How long - along the list - each row came out, by index, as the
   /// renderer reported: the size of the gap a row being moved needs.
   final Map<int, double> _lengths = {};
-  final Object _dragGroup = Object();
+  Object _dragGroup = Object();
+  int? _rowCount;
 
   @override
   Widget build(BuildContext context) {
     final widget = this.widget;
     final count = widget.children?.length ?? widget.itemCount!;
+    // An insertion or removal invalidates the indices of an in-flight drag.
+    if (_rowCount != count) {
+      _rowCount = count;
+      _dragGroup = Object();
+    }
     Widget rowAt(int index) {
       final child = widget.children?[index] ?? widget.itemBuilder!(context, index);
       return _ReorderRow(
         key: child.key,
         index: index,
         group: _dragGroup,
+        wholeRow: widget.buildDefaultDragHandles,
         onReorder: widget._move,
         onStart: widget.onReorderStart,
         onEnd: widget.onReorderEnd,
@@ -1286,6 +1293,22 @@ class _ReorderableListViewState extends State<ReorderableListView> {
       );
     }
 
+    // Keep builder lists windowed so offscreen rows and their listeners
+    // are not all mounted on every drag or data update.
+    if (widget.itemBuilder != null &&
+        widget.header == null &&
+        widget.footer == null) {
+      return ListView.builder(
+        padding: widget.padding,
+        reverse: widget.reverse,
+        controller: widget.scrollController,
+        physics: widget.physics,
+        shrinkWrap: widget.shrinkWrap,
+        scrollDirection: widget.scrollDirection,
+        itemCount: count,
+        itemBuilder: (_, index) => rowAt(index),
+      );
+    }
     return ListView(
       padding: widget.padding,
       reverse: widget.reverse,
@@ -1309,6 +1332,7 @@ class _ReorderRow extends StatelessWidget {
     super.key,
     required this.index,
     required this.group,
+    required this.wholeRow,
     required this.onReorder,
     required this.child,
     required this.vertical,
@@ -1319,6 +1343,7 @@ class _ReorderRow extends StatelessWidget {
   });
   final int index;
   final Object group;
+  final bool wholeRow;
   final ReorderCallback onReorder;
   final void Function(int index)? onStart;
   final void Function(int index)? onEnd;
@@ -1328,6 +1353,14 @@ class _ReorderRow extends StatelessWidget {
   final Widget child;
 
   static const Duration _parting = Duration(milliseconds: 160);
+
+  Widget draggable(Widget content, {bool? delayed}) => _RowDragSource(
+    data: _Reordered(group, index),
+    delayed: delayed,
+    onDragStarted: onStart == null ? null : () => onStart!(index),
+    onDragEnd: onEnd == null ? null : (_) => onEnd!(index),
+    child: content,
+  );
 
   @override
   Widget build(BuildContext context) => DragTarget<_Reordered>(
@@ -1353,16 +1386,13 @@ class _ReorderRow extends StatelessWidget {
         width: vertical ? null : (open ? length : 0),
         height: vertical ? (open ? length : 0) : null,
       );
-      final row = Draggable<_Reordered>(
-        data: _Reordered(group, index),
-        feedback: const SizedBox.shrink(),
-        onDragStarted: onStart == null ? null : () => onStart!(index),
-        onDragEnd: onEnd == null ? null : (_) => onEnd!(index),
-        child: _Measured(
-          onSize: (size) =>
-              lengths[index] = vertical ? size.height : size.width,
-          child: child,
-        ),
+      final measured = _Measured(
+        onSize: (size) => lengths[index] = vertical ? size.height : size.width,
+        child: child,
+      );
+      final row = _ReorderScope(
+        row: this,
+        child: wholeRow ? draggable(measured) : measured,
       );
       // Always both gaps, closed at rest, so that opening one moves nothing
       // but the rows after it.
@@ -1407,8 +1437,31 @@ class _Reordered {
   final int index;
 }
 
-/// Starts a reorder from a handle in Flutter; here the whole row is what is
-/// held, so this is its child.
+class _ReorderScope extends InheritedWidget {
+  const _ReorderScope({required this.row, required super.child});
+  final _ReorderRow row;
+}
+
+class _RowDragSource extends Draggable<_Reordered> {
+  const _RowDragSource({
+    required super.data,
+    required this.delayed,
+    required super.onDragStarted,
+    required super.onDragEnd,
+    required super.child,
+  }) : super(feedback: const SizedBox.shrink());
+
+  final bool? delayed;
+
+  @override
+  bool? get _dragDelayed => delayed;
+
+  // Lift the source itself without building a duplicate subtree.
+  @override
+  WidgetNode? _dragFeedback(_Owner owner) => null;
+}
+
+/// Starts a drag from this part of a row with default handles turned off.
 class ReorderableDragStartListener extends StatelessWidget {
   const ReorderableDragStartListener({
     super.key,
@@ -1420,7 +1473,16 @@ class ReorderableDragStartListener extends StatelessWidget {
   final int index;
   final bool enabled;
   @override
-  Widget build(BuildContext context) => child;
+  Widget build(BuildContext context) {
+    final row = context.dependOnInheritedWidgetOfExactType<_ReorderScope>()?.row;
+    if (!enabled || row == null || row.wholeRow || row.index != index) {
+      return child;
+    }
+    return row.draggable(
+      child,
+      delayed: this is ReorderableDelayedDragStartListener,
+    );
+  }
 }
 
 /// As [ReorderableDragStartListener], after a long press.

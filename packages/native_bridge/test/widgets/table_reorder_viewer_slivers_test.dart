@@ -194,6 +194,123 @@ void main() {
       {'data': carried(app)[from].props['dragData']},
     );
 
+    test('long builder lists only mount the visible window and buffer', () {
+      final app = AppTester.widget(
+        _app(
+          ReorderableListView.builder(
+            itemCount: 600,
+            onReorderItem: (_, _) {},
+            itemBuilder: (_, i) => Text('Row $i', key: ValueKey('row-$i')),
+          ),
+        ),
+      );
+      expect(app.hasText('Row 0'), isTrue);
+      expect(app.hasText('Row 599'), isFalse);
+      expect(carried(app).length, lessThan(600));
+    });
+
+    test('a drag survives its source scrolling out of the window', () async {
+      final app = AppTester.widget(
+        _app(
+          ReorderableListView.builder(
+            itemCount: 600,
+            onReorderItem: (from, to) => heard.add('move $from $to'),
+            onReorderEnd: (index) => heard.add('end $index'),
+            itemBuilder: (_, i) => Text('Row $i', key: ValueKey('row-$i')),
+          ),
+        ),
+      );
+      final source = carried(app).first;
+      final id = source.props['dragEventId'];
+      final token = source.props['dragData'];
+      await app.emit('${id}_start');
+      for (final offset in [10000, 20000, 60000]) {
+        final list = app.ofType('LazyList').single;
+        await app.emit(list.props['rangeEventId'] as String, {
+          'offset': offset,
+          'viewport': 600,
+        });
+      }
+      expect(app.hasText('Row 0'), isFalse);
+      expect(app.hasText('Row 599'), isTrue);
+      final target = targets(app).last.props['dropEventId'] as String;
+      await app.emit(target, {'data': token});
+      await app.emit('${id}_end');
+      expect(heard, ['move 0 599', 'end 0']);
+      // The unmounted source must no longer accept a stale drop.
+      await app.emit(target, {'data': token});
+      expect(heard, ['move 0 599', 'end 0']);
+    });
+
+    test('removing a row during a drag invalidates its indices', () async {
+      final count = ValueNotifier(3);
+      final app = AppTester.widget(
+        _app(
+          ValueListenableBuilder<int>(
+            valueListenable: count,
+            builder: (_, length, _) => ReorderableListView.builder(
+              itemCount: length,
+              onReorderItem: (from, to) => heard.add('move $from $to'),
+              itemBuilder: (_, i) => Text('Row $i', key: ValueKey('row-$i')),
+            ),
+          ),
+        ),
+      );
+      final source = carried(app).last;
+      final id = source.props['dragEventId'];
+      await app.emit('${id}_start');
+      count.value = 2;
+      expect(targets(app), hasLength(2));
+      await app.emit(targets(app).first.props['dropEventId'] as String, {
+        'data': source.props['dragData'],
+      });
+      await app.emit('${id}_end');
+      expect(heard, isEmpty);
+    });
+
+    test('only an enabled custom handle starts a drag', () async {
+      final app = AppTester.widget(
+        _app(
+          ReorderableListView.builder(
+            buildDefaultDragHandles: false,
+            itemCount: items.length,
+            onReorderItem: (from, to) => items.insert(to, items.removeAt(from)),
+            itemBuilder: (_, i) => Row(
+              key: ValueKey(items[i]),
+              children: [
+                Text(items[i]),
+                if (i != 1)
+                  ReorderableDragStartListener(
+                    index: i,
+                    enabled: i == 0,
+                    child: const Text('Drag'),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(carried(app), hasLength(1));
+      expect(targets(app), hasLength(3));
+      await drag(app, 0, 2);
+      expect(items, ['b', 'c', 'a']);
+    });
+
+    test('without default or custom handles no row starts a drag', () {
+      final app = AppTester.widget(
+        _app(
+          ReorderableListView(
+            buildDefaultDragHandles: false,
+            onReorderItem: (_, _) => fail('read-only list reordered'),
+            children: [
+              for (final item in items) Text(item, key: ValueKey(item)),
+            ],
+          ),
+        ),
+      );
+      expect(carried(app), isEmpty);
+    });
+
     test('a drop from a different list cannot reorder local rows', () async {
       final app = AppTester.widget(
         _app(
