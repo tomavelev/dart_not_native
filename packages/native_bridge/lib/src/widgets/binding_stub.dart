@@ -13,3 +13,5 @@ void ensureInitialized() {}
 /// The language the device is set to, as a `languageCode[_countryCode]` tag.
 /// With no device to ask, English.
 String platformLocale() => 'en';
+
+String platformName() => 'android';

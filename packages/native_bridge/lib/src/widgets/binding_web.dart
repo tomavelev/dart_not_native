@@ -23,3 +23,12 @@ String platformLocale() {
   final language = web.window.navigator.language;
   return language.isEmpty ? 'en' : language.replaceAll('-', '_');
 }
+
+String platformName() {
+  final agent = web.window.navigator.userAgent.toLowerCase();
+  if (agent.contains('android')) return 'android';
+  if (RegExp('iphone|ipad|ipod').hasMatch(agent)) return 'iOS';
+  if (agent.contains('macintosh')) return 'macOS';
+  if (agent.contains('windows')) return 'windows';
+  return 'linux';
+}

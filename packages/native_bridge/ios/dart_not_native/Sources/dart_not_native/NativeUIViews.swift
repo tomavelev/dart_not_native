@@ -166,6 +166,8 @@ struct DnnBoxStyle {
   var expandWidth = false
   var expandHeight = false
   var aspectRatio: CGFloat?
+  var widthFactor: CGFloat?
+  var heightFactor: CGFloat?
   var padding = UIEdgeInsets.zero
   var margin = UIEdgeInsets.zero
   /// `[x, y]` from -1 to 1, or nil for a child that fills the box.
@@ -781,6 +783,16 @@ class DnnBoxView: UIView, DnnSingleChildHost, UIDragInteractionDelegate,
     NSLayoutConstraint.deactivate(fillConstraints)
     fillConstraints = []
     guard let parent = superview else { return }
+    if let fraction = style.widthFactor {
+      let width = widthAnchor.constraint(equalTo: parent.widthAnchor, multiplier: fraction)
+      width.priority = UILayoutPriority(999)
+      fillConstraints.append(width)
+    }
+    if let fraction = style.heightFactor {
+      let height = heightAnchor.constraint(equalTo: parent.heightAnchor, multiplier: fraction)
+      height.priority = UILayoutPriority(999)
+      fillConstraints.append(height)
+    }
     if style.expandWidth {
       fillConstraints.append(dnnFill(self, parent, horizontal: true))
     }

@@ -1487,7 +1487,9 @@ class FlutterUIRenderer
       });
     }
 
+    final spoken = _optString(p['semanticValue']);
     return Slider(
+      semanticFormatterCallback: spoken == null ? null : (_) => spoken,
       // Clamped, because a value outside the range is an assertion in Flutter
       // and a silently pinned thumb everywhere else.
       value: (_double(p['value']) ?? min).clamp(min, max),
@@ -1873,7 +1875,20 @@ class FlutterUIRenderer
         ),
         if (pinned != null) ...[
           const SizedBox(height: 16),
-          buildNode(pinned, context),
+          // Long translations and large text can make the actions wider
+          // than a phone. Keep every action reachable by stacking them.
+          if (pinned.type == 'Row')
+            OverflowBar(
+              alignment: _mainAxis(pinned.props['mainAxisAlignment']),
+              spacing: _double(pinned.props['spacing']) ?? 0,
+              overflowSpacing: 8,
+              children: [
+                for (final action in pinned.children ?? const <WidgetNode>[])
+                  buildNode(action, context),
+              ],
+            )
+          else
+            buildNode(pinned, context),
         ],
       ],
     );
@@ -2232,6 +2247,14 @@ class FlutterUIRenderer
     // hugs nothing instead.
     content ??= const SizedBox.shrink();
 
+    if (p['fractionAlignment'] != null) {
+      content = FractionallySizedBox(
+        widthFactor: _double(p['widthFactor']),
+        heightFactor: _double(p['heightFactor']),
+        alignment: _alignment(p['fractionAlignment']) ?? Alignment.center,
+        child: content,
+      );
+    }
     final ratio = _double(p['aspectRatio']);
     final frame = _BoxFrame(
       decoration: painted

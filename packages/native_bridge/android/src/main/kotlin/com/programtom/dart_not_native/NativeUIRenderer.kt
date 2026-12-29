@@ -4989,6 +4989,7 @@ class NativeUIRenderer(
 
     /** A slider's colours, the app's where it stated them. */
     private fun tintSlider(slider: Slider, node: Map<*, *>) {
+        slider.contentDescription = node["semanticValue"] as? String
         val active = color(node["activeColor"], themePrimary)
         slider.trackActiveTintList = ColorStateList.valueOf(active)
         slider.thumbTintList =
@@ -6236,6 +6237,8 @@ class NativeUIRenderer(
             expandWidth = expand == "width" || expand == "both",
             expandHeight = expand == "height" || expand == "both",
             aspectRatio = (node["aspectRatio"] as? Number)?.toFloat(),
+            widthFactor = (node["widthFactor"] as? Number)?.toFloat(),
+            heightFactor = (node["heightFactor"] as? Number)?.toFloat(),
             padding = edges(node["padding"]),
             margin = edges(node["margin"]),
             alignX = alignment?.let { (it.getOrNull(0) as? Number)?.toFloat() ?: 0f },

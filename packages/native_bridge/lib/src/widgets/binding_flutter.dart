@@ -6,8 +6,7 @@
 /// `WidgetsFlutterBinding.ensureInitialized()` has to be the real one.
 library;
 
-import 'dart:ui' show PlatformDispatcher;
-
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/widgets.dart' as flutter;
 
 import '../../routing/history_sync.dart';
@@ -21,9 +20,14 @@ void ensureInitialized() => flutter.WidgetsFlutterBinding.ensureInitialized();
 
 /// The language the device is set to, as a `languageCode[_countryCode]` tag.
 String platformLocale() {
-  final locale = PlatformDispatcher.instance.locale;
+  // The binding supplies the host dispatcher, including locale overrides
+  // used by Flutter's widget tests. The caller handles a missing binding.
+  final dispatcher = flutter.WidgetsBinding.instance.platformDispatcher;
+  final locale = dispatcher.locales.firstOrNull ?? dispatcher.locale;
   final country = locale.countryCode;
   return country == null || country.isEmpty
       ? locale.languageCode
       : '${locale.languageCode}_$country';
 }
+
+String platformName() => defaultTargetPlatform.name;

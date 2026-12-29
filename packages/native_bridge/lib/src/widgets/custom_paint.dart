@@ -764,12 +764,69 @@ abstract class CustomPainter extends Listenable {
   /// Draw the picture on [canvas], whose surface is [size].
   void paint(Canvas canvas, Size size);
 
+  /// Accessible regions in local canvas coordinates, rebuilt with the picture.
+  SemanticsBuilderCallback? get semanticsBuilder => null;
+
+  /// Like shouldRepaint, this hint does not suppress event registration.
+  bool shouldRebuildSemantics(covariant CustomPainter oldDelegate) =>
+      shouldRepaint(oldDelegate);
+
   /// Accepted for compatibility; see the class doc.
   bool shouldRepaint(covariant CustomPainter oldDelegate);
 
   /// Null, as Flutter's default is: touches go to whatever is around the
   /// canvas. Wrap the [CustomPaint] in a `GestureDetector` to receive them.
   bool? hitTest(Offset position) => null;
+}
+
+typedef SemanticsBuilderCallback =
+    List<CustomPainterSemantics> Function(Size size);
+
+/// The accessible name, state and action of a painted region.
+class SemanticsProperties {
+  const SemanticsProperties({
+    this.label,
+    this.hint,
+    this.value,
+    this.button,
+    this.selected,
+    this.enabled,
+    this.textDirection,
+    this.onTap,
+  });
+  final String? label, hint, value;
+  final bool? button, selected, enabled;
+  final TextDirection? textDirection;
+  final VoidCallback? onTap;
+}
+
+class CustomPainterSemantics {
+  const CustomPainterSemantics({
+    this.key,
+    required this.rect,
+    required this.properties,
+  });
+  final Key? key;
+  final Rect rect;
+  final SemanticsProperties properties;
+
+  Widget _region() => Positioned(
+    left: rect.left,
+    top: rect.top,
+    width: rect.width,
+    height: rect.height,
+    child: Semantics(
+      key: key,
+      label: properties.label,
+      hint: properties.hint,
+      value: properties.value,
+      button: properties.button,
+      selected: properties.selected,
+      enabled: properties.enabled,
+      onTap: properties.onTap,
+      child: SizedBox.fromSize(size: rect.size),
+    ),
+  );
 }
 
 /// A surface drawn by a [CustomPainter] - Flutter's `CustomPaint`.
@@ -927,7 +984,26 @@ class _CustomPaintState extends State<CustomPaint> {
   }
 
   @override
-  Widget build(BuildContext context) => _NodeWidget(_node);
+  Widget build(BuildContext context) => _NodeWidget((owner) {
+    final canvas = _node(owner);
+    final size =
+        _reported ??
+        Size(
+          canvas.props['width'] as double? ?? owner._media.size.width,
+          canvas.props['height'] as double? ?? owner._media.size.height,
+        );
+    final regions = [
+      for (final painter in [widget.painter, widget.foregroundPainter])
+        ...?painter?.semanticsBuilder?.call(size),
+    ];
+    if (regions.isEmpty) return canvas;
+    return UIBuilder.stack(
+      children: [
+        canvas,
+        for (final region in regions) region._region()._render(owner),
+      ],
+    );
+  });
 }
 
 /// What a character is measured by: its font size, line-height multiple,

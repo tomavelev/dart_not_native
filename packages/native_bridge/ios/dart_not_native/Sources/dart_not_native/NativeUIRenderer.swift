@@ -4560,6 +4560,7 @@ class NativeUIRenderer {
 
   /// A slider's colours, the app's where the node states them.
   private func tintSlider(_ slider: UISlider, _ node: [String: Any]) {
+    slider.accessibilityValue = node["semanticValue"] as? String
     slider.minimumTrackTintColor = color(node["activeColor"], fallback: themePrimary)
     slider.maximumTrackTintColor = statedColor(node["inactiveColor"])
     slider.thumbTintColor = statedColor(node["thumbColor"])
@@ -5981,6 +5982,8 @@ class NativeUIRenderer {
     style.minHeight = finite(node["minHeight"])
     style.maxHeight = finite(node["maxHeight"])
     style.aspectRatio = finite(node["aspectRatio"])
+    style.widthFactor = finite(node["widthFactor"])
+    style.heightFactor = finite(node["heightFactor"])
     style.padding = insets(node["padding"])
     style.margin = insets(node["margin"])
     style.alignment = point(node["alignment"])

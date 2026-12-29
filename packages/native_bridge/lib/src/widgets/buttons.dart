@@ -1075,6 +1075,7 @@ WidgetNode _chip(
   bool selected = false,
   bool selectable = false,
   bool showCheckmark = false,
+  Color? checkmarkColor,
   bool enabled = true,
   Color? backgroundColor,
   Color? selectedColor,
@@ -1098,7 +1099,7 @@ WidgetNode _chip(
       ? shape.borderRadius._resolved._uniform
       : (shape is StadiumBorder ? 999.0 : null);
   final leading = selected && showCheckmark
-      ? const Icon(Icons.check, size: 18)
+      ? Icon(Icons.check, size: 18, color: checkmarkColor)
       : avatar;
   final insets = padding?._resolved._ltrb;
   final children = _withForeground(
@@ -1260,6 +1261,7 @@ class FilterChip extends Widget {
       selected: selected,
       selectable: true,
       showCheckmark: showCheckmark ?? true,
+      checkmarkColor: checkmarkColor,
       enabled: changed != null,
       onPressed: changed == null ? null : () => changed(!selected),
       backgroundColor: backgroundColor,
@@ -1286,6 +1288,7 @@ class ChoiceChip extends Widget {
     this.backgroundColor,
     this.selectedColor,
     this.showCheckmark,
+    this.checkmarkColor,
     this.side,
     this.shape,
     this.padding,
@@ -1300,6 +1303,7 @@ class ChoiceChip extends Widget {
   final Color? backgroundColor;
   final Color? selectedColor;
   final bool? showCheckmark;
+  final Color? checkmarkColor;
   final BorderSide? side;
   final OutlinedBorder? shape;
   final EdgeInsetsGeometry? padding;
@@ -1316,6 +1320,7 @@ class ChoiceChip extends Widget {
       selected: selected,
       selectable: true,
       showCheckmark: showCheckmark ?? true,
+      checkmarkColor: checkmarkColor,
       enabled: changed != null,
       onPressed: changed == null ? null : () => changed(!selected),
       backgroundColor: backgroundColor,
@@ -1533,8 +1538,8 @@ class Radio<T> extends Widget {
   const Radio({
     super.key,
     required this.value,
-    required this.groupValue,
-    required this.onChanged,
+    this.groupValue,
+    this.onChanged,
     this.toggleable = false,
     this.activeColor,
     this.visualDensity,
@@ -1567,8 +1572,11 @@ class Radio<T> extends Widget {
   WidgetNode _render(_Owner owner) {
     final bindings = EventBindings.required;
     final eventId = bindings.allocate(key: _idOf(key));
-    final changed = onChanged;
-    final selected = value == groupValue;
+    final group = owner
+        ._context()
+        .getInheritedWidgetOfExactType<RadioGroup<T>>();
+    final changed = group == null ? onChanged : group.onChanged;
+    final selected = value == (group == null ? groupValue : group.groupValue);
     if (changed != null) {
       bindings.onTap(
         eventId,
@@ -1692,8 +1700,11 @@ class Slider extends Widget {
     this.activeColor,
     this.inactiveColor,
     this.thumbColor,
+    this.semanticFormatterCallback,
   });
 
+  /// Spoken value of the current selection on the platform accessibility tree.
+  final String Function(double)? semanticFormatterCallback;
   final double value;
 
   /// Null disables the slider, as in Flutter.
@@ -1735,6 +1746,7 @@ class Slider extends Widget {
       'activeColor': ?activeColor?._hex,
       'inactiveColor': ?inactiveColor?._hex,
       'thumbColor': ?thumbColor?._hex,
+      'semanticValue': ?semanticFormatterCallback?.call(value),
     },
   );
 }
@@ -1884,4 +1896,109 @@ class Skeleton extends Widget {
   @override
   WidgetNode _render(_Owner owner) =>
       DSLoading.skeleton(width: width ?? double.infinity, height: height);
+}
+
+/// One labelled option in a [SegmentedButton].
+class ButtonSegment<T> {
+  const ButtonSegment({
+    required this.value,
+    required this.label,
+    this.enabled = true,
+  });
+  final T value;
+  final Widget label;
+  final bool enabled;
+}
+
+/// A connected row of equal-width segments. Selection is controlled by
+/// the caller, including when a segment is tapped a second time.
+class SegmentedButton<T> extends StatelessWidget {
+  const SegmentedButton({
+    super.key,
+    required this.segments,
+    required this.selected,
+    this.onSelectionChanged,
+    this.multiSelectionEnabled = false,
+    this.emptySelectionAllowed = false,
+    this.showSelectedIcon = true,
+  }) : assert(multiSelectionEnabled || selected.length <= 1),
+       assert(emptySelectionAllowed || selected.length > 0);
+  final List<ButtonSegment<T>> segments;
+  final Set<T> selected;
+  final ValueChanged<Set<T>>? onSelectionChanged;
+  final bool multiSelectionEnabled;
+  final bool emptySelectionAllowed;
+  final bool showSelectedIcon;
+
+  void _select(T value) {
+    final next = {...selected};
+    if (!next.remove(value)) {
+      if (!multiSelectionEnabled) next.clear();
+      next.add(value);
+    }
+    if (next.isNotEmpty || emptySelectionAllowed)
+      onSelectionChanged?.call(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        border: Border.all(color: scheme.outline),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(19),
+        child: Row(
+          children: [
+            for (final (index, segment) in segments.indexed) ...[
+              if (index > 0)
+                Container(width: 1, height: 40, color: scheme.outline),
+              Expanded(child: _segment(segment, scheme)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _segment(ButtonSegment<T> segment, ColorScheme scheme) {
+    final active = selected.contains(segment.value);
+    final enabled = segment.enabled && onSelectionChanged != null;
+    final ink = !enabled
+        ? scheme.onSurface.withValues(alpha: 0.38)
+        : active
+        ? scheme.onSecondaryContainer
+        : scheme.onSurface;
+    return Semantics(
+      button: true,
+      selected: active,
+      enabled: enabled,
+      child: InkWell(
+        onTap: enabled ? () => _select(segment.value) : null,
+        child: Container(
+          alignment: Alignment.center,
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          color: active ? scheme.secondaryContainer : scheme.surface,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (active && showSelectedIcon) ...[
+                Icon(Icons.check, color: ink, size: 18),
+                const SizedBox(width: 4),
+              ],
+              Flexible(
+                child: DefaultTextStyle(
+                  style: TextStyle(color: ink, fontWeight: FontWeight.w500),
+                  child: segment.label,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
