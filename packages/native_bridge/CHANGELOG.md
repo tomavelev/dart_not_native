@@ -136,7 +136,10 @@ Found in a migrated app's home screen and lists:
   measures a cell, so `IntrinsicColumnWidth` is a share too.
 - `ReorderableListView` and `.builder`, on the platform's drag and drop.
   The whole row is what is held; the rows do not part to show where it
-  will land.
+  will land. Both constructors take exactly one reorder callback.
+  `onReorderItem` receives the final index after removal. The legacy
+  `onReorder` keeps its original index convention and is now nullable
+  for callers that read the callback directly.
 - `InteractiveViewer` and `TransformationController`. A finger pans the
   child. Two fingers do not zoom it - no renderer reports a pinch - so the
   scale is what the controller says.

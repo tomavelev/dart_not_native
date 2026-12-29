@@ -202,6 +202,51 @@ void main() {
       expect(targets(app), hasLength(3));
     });
 
+    test('onReorderItem receives the final index when moving down', () async {
+      final app = AppTester.widget(
+        _app(
+          ReorderableListView.builder(
+            itemCount: items.length,
+            itemBuilder: (_, i) => Text(items[i], key: ValueKey(items[i])),
+            onReorderItem: (from, to) => items.insert(to, items.removeAt(from)),
+          ),
+        ),
+      );
+      await drag(app, 0, 2);
+      expect(items, ['b', 'c', 'a']);
+    });
+
+    test('onReorderItem receives the final index when moving up', () async {
+      final app = AppTester.widget(
+        _app(
+          ReorderableListView(
+            onReorderItem: (from, to) => items.insert(to, items.removeAt(from)),
+            children: [
+              for (final item in items) Text(item, key: ValueKey(item)),
+            ],
+          ),
+        ),
+      );
+      await drag(app, 2, 0);
+      expect(items, ['c', 'a', 'b']);
+    });
+
+    test('requires exactly one reorder callback', () {
+      expect(
+        () => ReorderableListView(children: const []),
+        throwsAssertionError,
+      );
+      expect(
+        () => ReorderableListView.builder(
+          itemCount: 0,
+          itemBuilder: (_, _) => const Text('unused'),
+          onReorder: (_, _) {},
+          onReorderItem: (_, _) {},
+        ),
+        throwsAssertionError,
+      );
+    });
+
     test('dropped on a later row, it goes after it', () async {
       final app = AppTester.widget(list());
 
