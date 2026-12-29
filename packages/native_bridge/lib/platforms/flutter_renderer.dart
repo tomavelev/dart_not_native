@@ -3309,6 +3309,7 @@ class _NodeTextFieldState extends State<_NodeTextField> {
       enableSuggestions: p['enableSuggestions'] != false,
       maxLines: p['obscureText'] == true ? 1 : maxLines,
       cursorColor: FlutterUIRenderer._color(p['cursorColor']),
+      // EditableText already moves focus for Next before calling onSubmitted.
       textInputAction: advances ? TextInputAction.next : TextInputAction.done,
       keyboardType: switch (p['keyboardType']) {
         'number' => TextInputType.number,
@@ -3411,10 +3412,6 @@ class _NodeTextFieldState extends State<_NodeTextField> {
       },
       onSubmitted: (value) {
         widget.renderer.handleEvent('${_eventId}_submit', {'value': value});
-        // The app hears the submit either way; what differs is where the caret
-        // goes next. nextFocus() answers false at the last field, and then the
-        // keyboard closing is the right thing anyway.
-        if (advances) FocusScope.of(context).nextFocus();
       },
     );
     if (label == null || floating) return field;
