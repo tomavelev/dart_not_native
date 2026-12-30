@@ -2023,18 +2023,20 @@ class CheckboxListTile extends StatelessWidget {
       labelledBy: title,
     );
     final leads = controlAffinity == ListTileControlAffinity.leading;
-    return ListTile(
-      leading: leads ? control : secondary,
-      title: title,
-      subtitle: subtitle,
-      trailing: leads ? secondary : control,
-      isThreeLine: isThreeLine,
-      dense: dense,
-      selected: selected,
-      enabled: changed != null,
-      contentPadding: contentPadding,
-      tileColor: tileColor,
-      onTap: changed == null ? null : () => changed(!(value ?? false)),
+    return MergeSemantics(
+      child: ListTile(
+        leading: leads ? control : secondary,
+        title: title,
+        subtitle: subtitle,
+        trailing: leads ? secondary : control,
+        isThreeLine: isThreeLine,
+        dense: dense,
+        selected: selected,
+        enabled: changed != null,
+        contentPadding: contentPadding,
+        tileColor: tileColor,
+        onTap: changed == null ? null : () => changed(!(value ?? false)),
+      ),
     );
   }
 }
