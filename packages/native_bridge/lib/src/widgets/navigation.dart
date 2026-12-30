@@ -248,6 +248,118 @@ class SnackBarAction {
   final Color? backgroundColor;
 }
 
+/// A persistent Material notice placed directly in a page's layout.
+///
+/// One action sits beside [content] unless [forceActionsBelow] is set.
+/// Multiple actions wrap below the message. The parent decides when to
+/// remove the banner, for example after an action completes.
+class MaterialBanner extends StatelessWidget {
+  const MaterialBanner({
+    super.key,
+    required this.content,
+    required this.actions,
+    this.leading,
+    this.contentTextStyle,
+    this.backgroundColor,
+    this.dividerColor,
+    this.elevation,
+    this.shadowColor,
+    this.padding,
+    this.leadingPadding,
+    this.margin,
+    this.forceActionsBelow = false,
+    this.minActionBarHeight = 52,
+  }) : assert(elevation == null || elevation >= 0),
+       assert(minActionBarHeight >= 0);
+
+  final Widget content;
+  final List<Widget> actions;
+  final Widget? leading;
+  final TextStyle? contentTextStyle;
+  final Color? backgroundColor;
+  final Color? dividerColor;
+  final double? elevation;
+  final Color? shadowColor;
+  final EdgeInsetsGeometry? padding;
+  final EdgeInsetsGeometry? leadingPadding;
+  final EdgeInsetsGeometry? margin;
+  final bool forceActionsBelow;
+  final double minActionBarHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    assert(actions.isNotEmpty, 'A MaterialBanner needs at least one action.');
+    final theme = Theme.of(context);
+    final inline = actions.length == 1 && !forceActionsBelow;
+    final depth = elevation ?? 0;
+    final controls = ConstrainedBox(
+      constraints: BoxConstraints(minHeight: minActionBarHeight),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          widthFactor: inline ? 1 : null,
+          heightFactor: 1,
+          child: inline
+              ? actions.single
+              : Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: actions,
+                ),
+        ),
+      ),
+    );
+    final message = Padding(
+      padding:
+          padding ??
+          (inline
+              ? const EdgeInsetsDirectional.only(start: 16, top: 2)
+              : const EdgeInsetsDirectional.only(
+                  start: 16,
+                  end: 16,
+                  top: 24,
+                  bottom: 4,
+                )),
+      child: Row(
+        children: [
+          if (leading case final icon?)
+            Padding(
+              padding:
+                  leadingPadding ?? const EdgeInsetsDirectional.only(end: 16),
+              child: icon,
+            ),
+          Expanded(
+            child: DefaultTextStyle.merge(
+              style: contentTextStyle ?? theme.textTheme.bodyMedium,
+              child: content,
+            ),
+          ),
+          if (inline) controls,
+        ],
+      ),
+    );
+    return Padding(
+      padding: margin ?? EdgeInsets.only(bottom: depth > 0 ? 10 : 0),
+      child: Material(
+        color: backgroundColor ?? theme.colorScheme.surfaceContainerLow,
+        elevation: depth,
+        shadowColor: shadowColor,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            message,
+            if (!inline) controls,
+            if (depth == 0) Divider(height: 0, color: dividerColor),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// A Material dialog: a [title], some [content] and a row of [actions].
 ///
 /// The dialog is the platform's own, whose title is a string: a [title] that
