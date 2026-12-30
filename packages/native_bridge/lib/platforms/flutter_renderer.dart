@@ -4781,11 +4781,21 @@ class NativeUIAppHostState extends State<NativeUIAppHost>
   }
 
   @override
-  Widget build(BuildContext context) => _HostViewport(
-    key: ObjectKey(renderer),
-    media: MediaQuery.of(context),
-    onLayout: _reportViewport,
-    child: renderer.build(context),
+  Widget build(BuildContext context) => PopScope<Object?>(
+    // Hosted overlays are drawn inside this route. Let the route pop
+    // normally once the last overlay is gone.
+    canPop: !widget.app.hasModalOverlay,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop && _route?.isCurrent == true) {
+        widget.app.handleModalBack();
+      }
+    },
+    child: _HostViewport(
+      key: ObjectKey(renderer),
+      media: MediaQuery.of(context),
+      onLayout: _reportViewport,
+      child: renderer.build(context),
+    ),
   );
 }
 

@@ -42,6 +42,12 @@ abstract class NativeUIApp {
   /// Gives the back gesture to the topmost dialog or sheet while one is open.
   final OverlayBack _overlayBack = OverlayBack();
 
+  /// Whether this app needs the next Back gesture for an open modal.
+  bool get hasModalOverlay => _overlayBack.hasModal;
+
+  /// Dispatch Back within this app when embedded in another navigator.
+  bool handleModalBack() => _overlayBack.handleBack();
+
   /// Called after every render; Flutter hosts use it to trigger setState.
   void Function()? onChanged;
 
