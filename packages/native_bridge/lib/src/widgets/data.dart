@@ -1657,11 +1657,15 @@ class _InteractiveViewerState extends State<InteractiveViewer> {
     final held = scale.clamp(widget.minScale, widget.maxScale).toDouble();
     if (held != scale) shown.scale(held / scale);
     // About the middle, which is what the shifts above make up for.
-    final moved = Transform(
-      transform: shown,
-      alignment: Alignment.center,
-      child: widget.child,
-    );
+    // Keep the transform mounted through the first gesture and a reset.
+    // Inserting it later remounts the child and discards decoded images.
+    final moved = shown.isIdentity()
+        ? Transform.scale(scale: 1, child: widget.child)
+        : Transform(
+            transform: shown,
+            alignment: Alignment.center,
+            child: widget.child,
+          );
     final clipped = widget.clipBehavior == Clip.none
         ? moved as Widget
         : ClipRect(child: moved);

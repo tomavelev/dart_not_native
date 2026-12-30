@@ -4209,6 +4209,13 @@ class _NodeLazyListState extends State<_NodeLazyList> {
   void didUpdateWidget(_NodeLazyList old) {
     super.didUpdateWidget(old);
     if (old.props['measureEventId'] is String) _noteAnchor();
+    if (old.props['itemCount'] != widget.props['itemCount']) {
+      // A short list can grow without changing the viewport or scroll
+      // metrics. The retained window still ends at the old row count.
+      widget.renderer._reportedOffsets.remove(_listId);
+      widget.renderer._reportedRanges.remove(_listId);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _report());
+    }
     _applyScrollRequest();
     _followTree();
   }
