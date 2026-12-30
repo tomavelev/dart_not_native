@@ -1481,6 +1481,8 @@ class NativeUIRenderer {
     defer { (view as? DnnBoxView)?.announceChanges() }
     // A slot's child is its fallback, which this renderer never draws.
     if type == "FlutterSlot" { return true }
+    // Dropdown rows are Flutter widgets. The native menu uses the item labels.
+    if type == "Dropdown" { return true }
 
     let oldKids = childNodes(oldNode)
     let newKids = childNodes(newNode)
@@ -6733,6 +6735,7 @@ class NativeUIRenderer {
     }
     dropdown.configure(
       items: (node["items"] as? [Any])?.map { "\($0)" } ?? [],
+      disabled: Set((node["disabledIndices"] as? [NSNumber] ?? []).map { $0.intValue }),
       selected: (node["selectedIndex"] as? NSNumber)?.intValue,
       label: node["label"] as? String,
       hint: node["hint"] as? String,

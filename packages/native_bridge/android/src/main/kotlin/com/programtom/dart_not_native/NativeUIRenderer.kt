@@ -1765,6 +1765,8 @@ class NativeUIRenderer(
         // A slot's child is the fallback for renderers with no engine to show
         // through; there is no view of it here to walk.
         if (newNode["type"] == "FlutterSlot") return true
+        // Dropdown rows are Flutter widgets. The native adapter uses the item labels.
+        if (newNode["type"] == "Dropdown") return true
 
         val oldKids = childNodes(oldNode)
         val newKids = childNodes(newNode)
@@ -6896,7 +6898,25 @@ class NativeUIRenderer(
         field.isEnabled = enabled
 
         val choices = (node["items"] as? List<*>)?.map { it.toString() } ?: emptyList()
-        if (items) field.setSimpleItems(choices.toTypedArray())
+        if (items) {
+            val disabled = (node["disabledIndices"] as? List<*>)
+                ?.mapNotNull { (it as? Number)?.toInt() }?.toSet().orEmpty()
+            if (disabled.isEmpty()) {
+                field.setSimpleItems(choices.toTypedArray())
+            } else {
+                field.setAdapter(object : android.widget.ArrayAdapter<String>(
+                    field.context, android.R.layout.simple_list_item_1, choices,
+                ) {
+                    override fun areAllItemsEnabled() = false
+                    override fun isEnabled(position: Int) = position !in disabled
+                    override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
+                        super.getView(position, convertView, parent).also {
+                            it.isEnabled = isEnabled(position)
+                            it.alpha = if (it.isEnabled) 1f else 0.5f
+                        }
+                })
+            }
+        }
         val selected = (node["selectedIndex"] as? Number)?.toInt()
         val text = selected?.let { choices.getOrNull(it) } ?: ""
         // `false`: showing the selection is not the user filtering the list.
@@ -6910,7 +6930,8 @@ class NativeUIRenderer(
         if (oldNode["outlined"] != newNode["outlined"]) return false
         styleDropdown(
             layout, field, newNode,
-            items = !valueEqual(oldNode["items"], newNode["items"]),
+            items = !valueEqual(oldNode["items"], newNode["items"]) ||
+                !valueEqual(oldNode["disabledIndices"], newNode["disabledIndices"]),
         )
         layout.tag = newNode
         return true

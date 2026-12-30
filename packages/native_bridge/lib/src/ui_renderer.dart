@@ -1867,8 +1867,12 @@ class UIBuilder {
   /// One of a list of [items], chosen from the platform's own menu: a
   /// `Spinner`-style exposed menu on Android, a pull-down on iOS, a `<select>`
   /// on web. The handler receives the chosen index.
+  /// [itemChildren] supplies one widget per label for rich Flutter menus.
+  /// [disabledIndices] can include the current value, which remains visible.
   static WidgetNode dropdown({
     required List<String> items,
+    List<WidgetNode> itemChildren = const [],
+    List<int> disabledIndices = const [],
     required int? selectedIndex,
     String? eventId,
     void Function(int index)? onChanged,
@@ -1884,13 +1888,24 @@ class UIBuilder {
       eventId = bindings.allocate(key: id);
       bindings.on(
         eventId,
-        (data) => onChanged((data['index'] as num?)?.toInt() ?? 0),
+        (data) {
+          final index = (data['index'] as num?)?.toInt();
+          if (index == null ||
+              index < 0 ||
+              index >= items.length ||
+              disabledIndices.contains(index)) {
+            return;
+          }
+          onChanged(index);
+        },
       );
     }
     return WidgetNode(
       type: 'Dropdown',
+      children: itemChildren.isEmpty ? null : itemChildren,
       props: {
         'items': items,
+        if (disabledIndices.isNotEmpty) 'disabledIndices': disabledIndices,
         if (selectedIndex != null) 'selectedIndex': selectedIndex,
         if (enabled) 'eventId': _require(eventId, 'dropdown'),
         if (label != null) 'label': label,

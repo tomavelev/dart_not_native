@@ -27,6 +27,7 @@ void main() {
   group('a dropdown', () {
     WidgetNode dropdown({
       int? selected,
+      List<int> disabled = const [],
       List<String> items = const ['Apples', 'Pears', 'Plums'],
       String? label = 'Fruit',
       String? hint = 'Pick one',
@@ -35,6 +36,7 @@ void main() {
     }) => UIBuilder.dropdown(
       items: items,
       selectedIndex: selected,
+      disabledIndices: disabled,
       eventId: 'fruit',
       label: label,
       hint: hint,
@@ -82,6 +84,21 @@ void main() {
       select().dispatchEvent(web.Event('change'));
 
       expect(events, ['fruit {index: 1}']);
+    });
+
+    test('disabled choices follow the hint offset and update in place', () async {
+      await renderer.render(dropdown(disabled: [1]));
+      final before = select();
+      expect(before.options.item(2)!.hasAttribute('disabled'), isTrue);
+      before.selectedIndex = 2;
+      before.dispatchEvent(web.Event('change'));
+      expect(events, isEmpty);
+      await renderer.render(dropdown(selected: 1, disabled: [1]));
+      expect(select().selectedIndex, 1);
+      expect(select().options.item(1)!.hasAttribute('disabled'), isTrue);
+      await renderer.render(dropdown(selected: 1));
+      expect(select(), same(before));
+      expect(select().options.item(1)!.hasAttribute('disabled'), isFalse);
     });
 
     test('the choice coming back keeps the select, and its focus', () async {
