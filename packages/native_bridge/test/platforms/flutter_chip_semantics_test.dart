@@ -4,6 +4,48 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('action chips are buttons without a selected state', (
+    tester,
+  ) async {
+    var taps = 0;
+    final app = d.hostApp(
+      d.Wrap(
+        children: [
+          d.ActionChip(label: const d.Text('Milk'), onPressed: () => taps++),
+          const d.ActionChip(label: d.Text('Tea')),
+          const d.Chip(label: d.Text('Tag')),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(child: NativeUIAppHost(app: app)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.semantics.byLabel('Milk').evaluate().single,
+      isSemantics(isButton: true, hasSelectedState: false, hasTapAction: true),
+    );
+    expect(
+      find.semantics.byLabel('Tea').evaluate().single,
+      isSemantics(
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: false,
+        hasSelectedState: false,
+        hasTapAction: false,
+      ),
+    );
+    expect(
+      find.semantics.byLabel('Tag').evaluate().single,
+      isSemantics(isButton: false, hasTapAction: false),
+    );
+    await tester.tap(find.text('Milk'));
+    await tester.pumpAndSettle();
+    expect(taps, 1);
+  });
+
   testWidgets('filter chips retain button semantics when toggled', (
     tester,
   ) async {
