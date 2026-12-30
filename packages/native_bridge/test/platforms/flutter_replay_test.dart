@@ -14,6 +14,7 @@ class _ClockState extends d.State<_Clock>
     with d.SingleTickerProviderStateMixin {
   late final ticker = createTicker((elapsed) {
     widget.ticks.add(elapsed);
+    if (elapsed == Duration.zero) return;
     setState(() => position = elapsed.inMilliseconds * 60);
   });
   int position = 0;
@@ -49,14 +50,17 @@ void main() {
     (tester) async {
       final ticks = <Duration>[];
       await tester.pumpWidget(host(_Clock(ticks)));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Toggle'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(ticks, [Duration.zero, const Duration(milliseconds: 500)]);
+      // Check the frame that received the tick, before any tap or extra pump.
+      final slider = find.byType(Slider);
+      expect(tester.widget<Slider>(slider).value, 30000);
       await tester.tap(find.text('Toggle'));
       await tester.pump(const Duration(seconds: 1));
       expect(ticks, hasLength(2));
-      final slider = find.byType(Slider);
       expect(tester.widget<Slider>(slider).value, 30000);
       tester.widget<Slider>(slider).onChanged!(5000);
       await tester.pump();

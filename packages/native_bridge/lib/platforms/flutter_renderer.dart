@@ -4644,9 +4644,12 @@ class NativeUIAppHostState extends State<NativeUIAppHost>
 
   void _rebuild() {
     if (!mounted) return;
-    // A render can arrive while this frame is already building (the first one
-    // does, from mount above), so the rebuild is deferred to the next frame.
-    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.idle) {
+    // Tickers and their microtasks run before layout. Mark the host dirty
+    // now so this frame paints the new tree, even after an idle frame.
+    final phase = SchedulerBinding.instance.schedulerPhase;
+    if (phase == SchedulerPhase.idle ||
+        phase == SchedulerPhase.transientCallbacks ||
+        phase == SchedulerPhase.midFrameMicrotasks) {
       setState(() {});
     } else {
       SchedulerBinding.instance
