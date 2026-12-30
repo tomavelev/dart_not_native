@@ -1150,7 +1150,10 @@ WidgetNode _chip(
     opacity: enabled ? null : 0.38,
     onTap: onPressed == null || !enabled ? null : (_, _) => onPressed(),
     ripple: onPressed != null && enabled,
-    // A chip that is on or off says which: the tick is only a picture.
+    // A selectable chip keeps its button role even when disabled.
+    // A passive tag with only a delete action has no button of its own.
+    semanticRole: selectable && (onPressed != null || !enabled) ? 'button' : null,
+    disabled: selectable && !enabled,
     selected: selectable ? selected : null,
     tooltip: tooltip,
     id: id,
