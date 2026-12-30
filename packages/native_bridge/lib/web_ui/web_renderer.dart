@@ -4935,12 +4935,16 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     }
 
     final name = label ?? (tooltip != null && !_speaks(host) ? tooltip : null);
+    // An explicit button role must also leave nested actions (such as
+    // Delete on a selectable chip) exposed as independent controls.
     final holdsControl =
-        tap && stated == null && host.querySelector(_pressable) != null;
+        tap &&
+        (stated == null || stated == 'button') &&
+        host.querySelector(_pressable) != null;
     final role =
-        stated ??
+        (holdsControl ? 'group' : stated) ??
         (tap
-            ? (holdsControl ? 'group' : 'button')
+            ? 'button'
             : name == null
             ? null
             // A drawing with a name is a picture, and so is whatever a
