@@ -45,7 +45,18 @@ import '../src/native_ui_app.dart';
 /// and caret while the app re-renders around it; so do the scroll controllers
 /// of lazy lists, so a list keeps its offset.
 class FlutterUIRenderer
-    implements NativeUIRenderer, HasFrameProbe, FlutterViewAdapterHost, ReversedLazyListHost {
+    implements
+        NativeUIRenderer,
+        HasFrameProbe,
+        FlutterViewAdapterHost,
+        ReversedLazyListHost,
+        FrameTickerHost {
+  @override
+  VoidCallback startFrameTicker(TickerCallback onTick) {
+    final ticker = Ticker(onTick)..start();
+    return ticker.dispose;
+  }
+
   FlutterUIRenderer({this.onTreeChanged, this.theme = AppTheme.fallback});
 
   /// Called after every render; the host widget rebuilds from it.
@@ -2791,7 +2802,7 @@ class FlutterUIRenderer
         ? index
         : null;
     final enabled = p['enabled'] != false;
-    return InputDecorator(
+    final field = InputDecorator(
       isEmpty: selected == null,
       decoration: InputDecoration(
         labelText: _optString(p['label']),
@@ -2822,6 +2833,9 @@ class FlutterUIRenderer
         ),
       ),
     );
+    // A standalone dropdown in a Row receives unbounded width. Measure
+    // its menu before laying out the decorator. Tight parents still win.
+    return p['outlined'] == false ? IntrinsicWidth(child: field) : field;
   }
 
   /// The destinations of an app: a NavigationBar, or a NavigationRail down

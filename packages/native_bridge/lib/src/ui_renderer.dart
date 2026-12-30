@@ -184,6 +184,12 @@ abstract final class RendererEvents {
 /// Range events and offsets count from that edge.
 abstract interface class ReversedLazyListHost {}
 
+/// A renderer that can drive state tickers with its own frame clock.
+abstract interface class FrameTickerHost {
+  /// Start at elapsed time zero and return a callback that stops the ticker.
+  void Function() startFrameTicker(void Function(Duration) onTick);
+}
+
 /// Native renderer interface
 /// Implementations handle platform-specific rendering (Web, Android, iOS)
 abstract class NativeUIRenderer {
