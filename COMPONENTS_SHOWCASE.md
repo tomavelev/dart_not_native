@@ -134,7 +134,7 @@ ListView.builder(
 | `Skeleton` | Loading placeholder. Framework-specific. |
 | `showDialog` / `AlertDialog` / `SimpleDialog` | Modal dialog. |
 | `showModalBottomSheet` | Modal bottom sheet. |
-| `ScaffoldMessenger.of(context).showSnackBar` | `SnackBar` + `SnackBarAction`. One at a time - a new one replaces the old. |
+| `ScaffoldMessenger.of(context).showSnackBar` | Shows a `SnackBar` with an optional `SnackBarAction`. Messages queue in the order they arrive. |
 | `AnimatedContainer` / `AnimatedOpacity` / `AnimatedScale` / `AnimatedRotation` / `AnimatedSlide` | Implicit animation, done by the renderer. |
 | `FutureBuilder` / `StreamBuilder` / `ValueListenableBuilder` | Build from something that arrives or changes. |
 
@@ -145,6 +145,26 @@ ScaffoldMessenger.of(context).showSnackBar(
     action: SnackBarAction(label: 'Undo', onPressed: _undo),
   ),
 );
+```
+
+To show a snackbar from a service callback, keep a stable key and pass it
+to `scaffoldMessengerKey` on `MaterialApp` or `MaterialApp.router`. The key
+and page contexts share the host's queue. The key's `currentState` is null
+before the app mounts and after it unmounts.
+
+```dart
+final messengerKey = GlobalKey<ScaffoldMessengerState>();
+
+Widget buildApp() => MaterialApp(
+  scaffoldMessengerKey: messengerKey,
+  home: const Scaffold(body: Text('Home')),
+);
+
+void onDisconnected() {
+  messengerKey.currentState?.showSnackBar(
+    const SnackBar(content: Text('Connection lost')),
+  );
+}
 ```
 
 ## Theme and value types

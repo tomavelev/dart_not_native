@@ -1888,7 +1888,10 @@ class _WidgetHost extends NativeUIApp {
     // Navigator.of work in any screen without every app remembering to
     // provide them.
     _owner = _Owner(
-      _RootScope(theme: theme, child: Navigator._(child: root)),
+      _RootScope(
+        theme: theme,
+        child: ScaffoldMessenger(child: Navigator._(child: root)),
+      ),
       this,
     );
   }
