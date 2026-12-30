@@ -63,6 +63,13 @@ jobs:
         working-directory: packages/dart_not_native_riverpod
         run: flutter test
 
+      - name: Google Maps adapter tests
+        working-directory: packages/dart_not_native_google_maps
+        run: |
+          flutter pub get
+          flutter analyze --no-pub
+          flutter test --no-pub
+
       - name: Example, golden and Flutter-render tests
         run: flutter test
 
