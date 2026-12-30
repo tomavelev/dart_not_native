@@ -1207,9 +1207,11 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
       _ => boxed ? '10px 12px' : null,
     };
     set('padding', padding);
-    // Inside the width the field already has, or the padding makes it wider
-    // than the column it is in.
-    set('box-sizing', padding == null ? null : 'border-box');
+    // A growing textarea counts lines in the content box. Let the flex
+    // column stretch its outer width, including any padding and borders.
+    final grows = input.tagName == 'TEXTAREA' && p['minLines'] != null;
+    final sizing = padding == null ? null : 'border-box';
+    set('box-sizing', grows ? 'content-box' : sizing);
 
     // The outline of the state the field is in, where the app gave that
     // state one: disabled, in error, focused - or at rest.
@@ -3174,9 +3176,7 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     final multiline = (_num(p['maxLines']) ?? 1) > 1;
     final parts = kit.textField(multiline: multiline);
     final input = parts.input;
-    if (multiline) {
-      input.setAttribute('rows', '${_num(p['maxLines'])!.toInt()}');
-    } else {
+    if (!multiline) {
       input.setAttribute(
         'type',
         p['obscureText'] == true ? 'password' : 'text',
@@ -3877,6 +3877,14 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
       // this while the caret is in the field.
       final type = p['obscureText'] == true ? 'password' : 'text';
       if (input.getAttribute('type') != type) input.setAttribute('type', type);
+    } else {
+      final maximum = _num(p['maxLines'])!.toInt();
+      final minimum = _num(p['minLines'])?.toInt().clamp(1, maximum);
+      input.setAttribute('rows', '${minimum ?? maximum}');
+      _set(input, 'field-sizing', minimum == null ? null : 'content');
+      _set(input, 'width', minimum == null ? null : 'auto');
+      _set(input, 'min-height', minimum == null ? null : '${minimum}lh');
+      _set(input, 'max-height', minimum == null ? null : '${maximum}lh');
     }
     // Which keyboard a touch device raises. `inputmode` rather than the
     // input's `type`: an email or number input refuses the selection calls a

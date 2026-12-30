@@ -977,6 +977,8 @@ class Image extends Widget {
     this.excludeFromSemantics = false,
     this.width,
     this.height,
+    this.cacheWidth,
+    this.cacheHeight,
     this.color,
     this.colorBlendMode,
     this.fit,
@@ -993,6 +995,8 @@ class Image extends Widget {
     this.excludeFromSemantics = false,
     this.width,
     this.height,
+    this.cacheWidth,
+    this.cacheHeight,
     this.color,
     this.colorBlendMode,
     this.fit,
@@ -1010,6 +1014,8 @@ class Image extends Widget {
     this.excludeFromSemantics = false,
     this.width,
     this.height,
+    this.cacheWidth,
+    this.cacheHeight,
     this.color,
     this.colorBlendMode,
     this.fit,
@@ -1027,6 +1033,8 @@ class Image extends Widget {
     this.excludeFromSemantics = false,
     this.width,
     this.height,
+    this.cacheWidth,
+    this.cacheHeight,
     this.color,
     this.colorBlendMode,
     this.fit,
@@ -1041,6 +1049,11 @@ class Image extends Widget {
   final bool excludeFromSemantics;
   final double? width;
   final double? height;
+
+  /// Decode size hints in physical pixels for the Flutter image cache.
+  /// The logical layout dimensions remain [width] and [height].
+  final int? cacheWidth;
+  final int? cacheHeight;
 
   /// A tint: blended with the picture as [colorBlendMode] says.
   final Color? color;
@@ -1085,6 +1098,8 @@ class Image extends Widget {
     loadAsk: loadAsk,
     width: width,
     height: height,
+    cacheWidth: cacheWidth,
+    cacheHeight: cacheHeight,
     fillWidth:
         width != null && height == null && identical(owner._tightWidth, this),
     color: color?._hex,
