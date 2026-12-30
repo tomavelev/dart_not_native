@@ -566,18 +566,21 @@ class TickerFuture implements Future<void> {
       _done.future.whenComplete(action);
 }
 
-/// Calls back about sixty times a second while it runs: the clock a game loop
-/// or a hand-rolled animation is driven by.
-///
-/// Flutter's ticker fires once per engine frame. There is no engine here, so
-/// this one is a 16 ms timer - and what a tick usually does is `setState`,
-/// which is a whole build and a render message to the platform. That suits a
-/// game drawing one `CustomPaint`; it does not suit a screen of five hundred
-/// nodes, where an `AnimatedContainer` lets the renderer do the moving
-/// instead.
+/// A clock for animations and playback. State providers use the host's
+/// frame clock when available. Standalone tickers and hosts without a
+/// frame clock use a periodic timer.
 class Ticker {
-  Ticker(this._onTick, {this.debugLabel});
+  Ticker(this._onTick, {this.debugLabel}) : _host = null;
 
+  Ticker._forState(this._onTick, NativeUIRenderer? renderer)
+    : _host = switch (renderer) {
+        final FrameTickerHost host => host,
+        _ => null,
+      },
+      debugLabel = null;
+
+  final FrameTickerHost? _host;
+  VoidCallback? _cancelFrames;
   final TickerCallback _onTick;
   final String? debugLabel;
 
@@ -589,15 +592,22 @@ class Ticker {
   bool muted = false;
 
   /// Whether [start] has been called and [stop] has not.
-  bool get isActive => _timer != null;
+  bool get isActive => _timer != null || _cancelFrames != null;
 
   /// Whether a tick will actually reach the callback.
   bool get isTicking => isActive && !muted;
 
   /// Starts ticking. The elapsed time handed to the callback starts at zero.
   TickerFuture start() {
-    assert(_timer == null, 'A Ticker was started twice without a stop().');
+    assert(!isActive, 'A Ticker was started twice without a stop().');
     final future = _future = TickerFuture._();
+    final host = _host;
+    if (host != null) {
+      _cancelFrames = host.startFrameTicker((elapsed) {
+        if (!muted) _onTick(elapsed);
+      });
+      return future;
+    }
     _clock
       ..reset()
       ..start();
@@ -611,6 +621,8 @@ class Ticker {
   void stop({bool canceled = false}) {
     _timer?.cancel();
     _timer = null;
+    _cancelFrames?.call();
+    _cancelFrames = null;
     _clock.stop();
     _future?._complete();
     _future = null;
@@ -638,7 +650,7 @@ mixin SingleTickerProviderStateMixin<T extends StatefulWidget> on State<T>
       'A SingleTickerProviderStateMixin makes one ticker; use '
       'TickerProviderStateMixin for more.',
     );
-    return _ticker = Ticker(onTick);
+    return _ticker = Ticker._forState(onTick, _owner?.host.renderer);
   }
 
   @override
@@ -657,7 +669,7 @@ mixin TickerProviderStateMixin<T extends StatefulWidget> on State<T>
 
   @override
   Ticker createTicker(TickerCallback onTick) {
-    final ticker = Ticker(onTick);
+    final ticker = Ticker._forState(onTick, _owner?.host.renderer);
     _tickers.add(ticker);
     return ticker;
   }
