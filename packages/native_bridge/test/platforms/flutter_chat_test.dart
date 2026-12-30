@@ -64,6 +64,37 @@ void main() {
     },
   );
 
+  testWidgets('an initially empty reversed chat shows incoming rows', (
+    tester,
+  ) async {
+    var count = 0;
+    late void Function(int) replace;
+    await mount(
+      tester,
+      d.StatefulBuilder(
+        builder: (_, update) {
+          replace = (next) => update(() => count = next);
+          return d.ListView.builder(
+            reverse: true,
+            itemCount: count,
+            itemBuilder: (_, i) =>
+                d.SizedBox(height: 40, child: d.Text('row $i')),
+          );
+        },
+      ),
+    );
+    expect(find.text('row 0'), findsNothing);
+    for (final size in [2, 100]) {
+      replace(size);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.text('row 0')).dy, 200);
+      expect(tester.getTopLeft(find.text('row 1')).dy, 160);
+      replace(0);
+      await tester.pumpAndSettle();
+      expect(find.text('row 0'), findsNothing);
+    }
+  });
+
   testWidgets('paging beyond 60 rows preserves the reading position', (
     tester,
   ) async {

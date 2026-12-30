@@ -101,7 +101,11 @@ class MeasuredRows {
 }
 
 class LazyListWindow {
-  LazyListWindow({int initialCount = 30}) : _end = initialCount;
+  LazyListWindow({int initialCount = 30})
+    : _initialCount = initialCount,
+      _end = initialCount;
+
+  final int _initialCount;
 
   int _start = 0;
   int _end;
@@ -118,6 +122,9 @@ class LazyListWindow {
   /// number of rows, moved up to fit, rather than showing an empty window.
   (int, int) clampTo(int itemCount) {
     if (itemCount <= 0) return (_start = 0, _end = 0);
+    // An empty window has no rows to measure or report as visible.
+    // Seed it again when the first page arrives.
+    if (_end == 0) _end = _initialCount.clamp(1, itemCount);
     final size = (_end - _start).clamp(1, itemCount);
     if (_end > itemCount) {
       _end = itemCount;

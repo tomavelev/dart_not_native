@@ -1207,9 +1207,11 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
       _ => boxed ? '10px 12px' : null,
     };
     set('padding', padding);
-    // Inside the width the field already has, or the padding makes it wider
-    // than the column it is in.
-    set('box-sizing', padding == null ? null : 'border-box');
+    // A growing textarea counts lines in the content box. Let the flex
+    // column stretch its outer width, including any padding and borders.
+    final grows = input.tagName == 'TEXTAREA' && p['minLines'] != null;
+    final sizing = padding == null ? null : 'border-box';
+    set('box-sizing', grows ? 'content-box' : sizing);
 
     // The outline of the state the field is in, where the app gave that
     // state one: disabled, in error, focused - or at rest.
@@ -3880,6 +3882,7 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
       final minimum = _num(p['minLines'])?.toInt().clamp(1, maximum);
       input.setAttribute('rows', '${minimum ?? maximum}');
       _set(input, 'field-sizing', minimum == null ? null : 'content');
+      _set(input, 'width', minimum == null ? null : 'auto');
       _set(input, 'min-height', minimum == null ? null : '${minimum}lh');
       _set(input, 'max-height', minimum == null ? null : '${maximum}lh');
     }

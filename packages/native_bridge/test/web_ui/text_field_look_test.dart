@@ -30,6 +30,39 @@ void main() {
     return (root.querySelector('input')! as web.HTMLElement).style;
   }
 
+  test('the shipped stylesheet leaves room for every composer line', () async {
+    // The test server serves test/ and the link points to web_shell/dnn.css.
+    final sheet = web.HTMLLinkElement()
+      ..rel = 'stylesheet'
+      ..href = '/web_ui/support/dnn.css';
+    addTearDown(() => sheet.remove());
+    final loaded = sheet.onLoad.first;
+    web.document.head!.appendChild(sheet);
+    await loaded.timeout(const Duration(seconds: 5));
+    root.style.width = '320px';
+    await renderer.render(
+      const WidgetNode(
+        type: 'TextField',
+        props: {'eventId': 'composer', 'maxLines': 4, 'minLines': 1},
+      ),
+    );
+    final field = root.querySelector('textarea')! as web.HTMLTextAreaElement;
+    expect(web.window.getComputedStyle(field).paddingTop, '10px');
+    for (var lines = 1; lines <= 4; lines++) {
+      field.value = List.filled(lines, 'text').join('\n');
+      expect(
+        field.scrollHeight,
+        lessThanOrEqualTo(field.clientHeight + 1),
+        reason: 'All $lines lines should fit without scrolling',
+      );
+      expect(field.offsetWidth, lessThanOrEqualTo(root.clientWidth));
+    }
+    final full = field.offsetHeight;
+    field.value += '\nfifth';
+    expect(field.offsetHeight, full);
+    expect(field.scrollHeight, greaterThan(field.clientHeight));
+  });
+
   test('a composer grows within bounds and resets on the same textarea', () async {
     Future<void> draw(int? min) => renderer.render(WidgetNode(
       type: 'TextField',
@@ -48,6 +81,8 @@ void main() {
     await draw(null);
     expect(field.rows, 4);
     expect(field.style.getPropertyValue('field-sizing'), isEmpty);
+    expect(field.style.boxSizing, isEmpty);
+    expect(field.style.width, isEmpty);
   });
 
   test('password values stay out of markup across updates', () async {

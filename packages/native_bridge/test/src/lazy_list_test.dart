@@ -40,6 +40,14 @@ Future<void> _reportVisible(
 
 void main() {
   group('LazyListWindow', () {
+    test('an emptied window reopens at its configured size', () {
+      final window = LazyListWindow(initialCount: 7);
+      expect(window.clampTo(0), (0, 0));
+      expect(window.clampTo(100), (0, 7));
+      window.update(first: 0, last: 0, itemCount: 0);
+      expect(window.clampTo(3), (0, 3));
+    });
+
     test('starts at the top with the initial count', () {
       final window = LazyListWindow(initialCount: 20);
       expect(window.clampTo(1000), (0, 20));
