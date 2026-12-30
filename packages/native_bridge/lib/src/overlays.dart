@@ -31,17 +31,17 @@ class OverlayBack {
     _renderer = renderer;
     _top = topmostModal(tree);
     if (_top != null && !_registered) {
-      SystemBack.addHandler(_handleBack);
+      SystemBack.addHandler(handleBack);
       _registered = true;
     } else if (_top == null && _registered) {
-      SystemBack.removeHandler(_handleBack);
+      SystemBack.removeHandler(handleBack);
       _registered = false;
     }
   }
 
   /// Stops taking the back gesture.
   void dispose() {
-    if (_registered) SystemBack.removeHandler(_handleBack);
+    if (_registered) SystemBack.removeHandler(handleBack);
     _registered = false;
     _top = null;
   }
@@ -61,7 +61,11 @@ class OverlayBack {
     return found;
   }
 
-  bool _handleBack() {
+  /// True even for a modal that blocks dismissal.
+  bool get hasModal => _top != null;
+
+  /// Offer Back to this app's top modal only.
+  bool handleBack() {
     final top = _top;
     if (top == null) return false;
     final eventId = top.props['dismissEventId'];
