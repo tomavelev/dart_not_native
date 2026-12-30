@@ -14,6 +14,7 @@ import 'package:dart_not_native/web_ui/kits/materialize_kit.dart';
 import 'package:dart_not_native/web_ui/kits/mdl_kit.dart';
 import 'package:dart_not_native/web_ui/style_kit.dart';
 import 'package:dart_not_native/web_ui/web_renderer.dart';
+import 'package:dart_not_native/widgets.dart' as d;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:web/web.dart' as web;
 
@@ -247,6 +248,32 @@ void main() {
       // And the button inside is its own: pressing it is not pressing the card.
       (root.querySelector('button')! as web.HTMLElement).click();
       expect(events, ['card', 'inner']);
+    });
+
+    test('a selectable chip keeps Delete separate from selection', () async {
+      final app = d.hostApp(
+        d.InputChip(
+          label: const d.Text('Monday'),
+          selected: true,
+          onSelected: (value) => events.add('select $value'),
+          onDeleted: () => events.add('delete'),
+        ),
+      )..mount(renderer);
+      addTearDown(app.unmount);
+      await settle(0);
+
+      final chip = box();
+      expect(attr(chip, 'role'), 'group');
+      expect(attr(chip, 'aria-current'), 'true');
+      expect(attr(chip, 'aria-pressed'), isNull);
+      expect(attr(chip, 'tabindex'), '0');
+      final remove = chip.querySelector('[role="button"]')! as web.HTMLElement;
+      expect(attr(remove, 'aria-label'), 'Delete');
+      expect(attr(remove, 'tabindex'), '0');
+      remove.click();
+      expect(events, ['delete']);
+      chip.dispatchEvent(key('Enter'));
+      expect(events, ['delete', 'select false']);
     });
 
     test('is not a button when it holds another tapped box', () async {
