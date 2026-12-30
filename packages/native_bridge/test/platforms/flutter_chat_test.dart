@@ -21,6 +21,65 @@ Future<void> mount(WidgetTester tester, d.Widget body) async {
 }
 
 void main() {
+  testWidgets('a second incoming row appears without scrolling', (
+    tester,
+  ) async {
+    var count = 1;
+    late void Function() receive;
+    await mount(
+      tester,
+      d.StatefulBuilder(
+        builder: (_, update) {
+          receive = () => update(() => count++);
+          return d.ListView.builder(
+            reverse: true,
+            itemCount: count,
+            itemBuilder: (_, i) =>
+                d.ListTile(title: d.Text('message ${count - i}')),
+          );
+        },
+      ),
+    );
+    expect(find.text('message 1'), findsOneWidget);
+    receive();
+    await tester.pumpAndSettle();
+    expect(find.text('message 2'), findsOneWidget);
+    expect(find.text('message 1'), findsOneWidget);
+  });
+
+  testWidgets('pinching a viewer scales its child', (tester) async {
+    final bytes = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    );
+    await mount(
+      tester,
+      d.Center(
+        child: d.InteractiveViewer(
+          maxScale: 5,
+          child: d.Image.memory(bytes, width: 200, height: 200),
+        ),
+      ),
+    );
+    final image = find.byType(Image);
+    final provider = tester.widget<Image>(image).image;
+    final before = tester.getRect(image);
+    final left = await tester.startGesture(before.center - const Offset(3, 0));
+    final right = await tester.startGesture(before.center + const Offset(3, 0));
+    for (var i = 0; i < 6; i++) {
+      await left.moveBy(const Offset(-10, 0));
+      await right.moveBy(const Offset(10, 0));
+      await tester.pump();
+    }
+    await left.up();
+    await right.up();
+    await tester.pumpAndSettle();
+    expect(tester.widget<Image>(image).image, same(provider));
+    expect(
+      tester.getTopRight(image).dx - tester.getTopLeft(image).dx,
+      greaterThan(before.width),
+    );
+  });
+
   testWidgets(
     'a multiline composer grows from one to four lines then scrolls',
     (tester) async {

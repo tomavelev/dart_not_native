@@ -532,7 +532,7 @@ void main() {
       );
 
       expect(app.hasText('Map'), isTrue);
-      expect(moved(app), isNull);
+      expect(moved(app), {'scale': 1.0});
       expect(app.nodes.any((n) => n.props['panEventId'] is String), isTrue);
     });
 
