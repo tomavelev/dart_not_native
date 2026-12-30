@@ -1523,8 +1523,8 @@ class _ModelTextFormFieldState extends State<ModelTextFormField> {
 // Choosing: a dropdown, a date, a time.
 // ---------------------------------------------------------------------------
 
-/// One choice of a [DropdownButton]. The platform's menu shows text, so the
-/// text of [child] is what is listed.
+/// One choice of a [DropdownButton]. Flutter displays the item widget.
+/// Native menus and web selects use the text of [child].
 class DropdownMenuItem<T> extends Widget {
   const DropdownMenuItem({
     super.key,
@@ -1560,6 +1560,13 @@ WidgetNode _dropdown<T>(
   final node = UIBuilder.dropdown(
     items: [
       for (final item in choices) _plainText(item.child, owner) ?? '${item.value}',
+    ],
+    itemChildren: choices.any((item) => item.child is! Text)
+        ? _renderAll(choices, owner, tight: expanded)
+        : const [],
+    disabledIndices: [
+      for (final (i, item) in choices.indexed)
+        if (!item.enabled) i,
     ],
     selectedIndex: index < 0 ? null : index,
     onChanged: onChanged == null

@@ -3183,7 +3183,7 @@ final class DnnDropdownView: UIView {
   }
 
   func configure(
-    items: [String], selected: Int?, label: String?, hint: String?, error: String?,
+    items: [String], disabled: Set<Int> = [], selected: Int?, label: String?, hint: String?, error: String?,
     enabled: Bool, outlined: Bool, text: UIColor, quiet: UIColor, border: UIColor,
     danger: UIColor
   ) {
@@ -3213,7 +3213,10 @@ final class DnnDropdownView: UIView {
     if #available(iOS 14.0, *) {
       var actions: [UIAction] = []
       for (index, item) in items.enumerated() {
-        let action = UIAction(title: item, state: index == selected ? .on : .off) {
+        let action = UIAction(
+          title: item, attributes: disabled.contains(index) ? .disabled : [],
+          state: index == selected ? .on : .off
+        ) {
           [weak self] _ in
           self?.onPick?(index)
         }

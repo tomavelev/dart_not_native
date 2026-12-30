@@ -6733,6 +6733,7 @@ class NativeUIRenderer {
     }
     dropdown.configure(
       items: (node["items"] as? [Any])?.map { "\($0)" } ?? [],
+      disabled: Set((node["disabledIndices"] as? [NSNumber] ?? []).map { $0.intValue }),
       selected: (node["selectedIndex"] as? NSNumber)?.intValue,
       label: node["label"] as? String,
       hint: node["hint"] as? String,

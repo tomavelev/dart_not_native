@@ -1092,6 +1092,31 @@ void main() {
       expect(tester.get('plan').props.containsKey('selectedIndex'), isFalse);
     });
 
+    test('a disabled dropdown index cannot trigger either callback', () async {
+      final events = <String>[];
+      final tester = _mount(
+        (context, state) => Scaffold(
+          body: DropdownButton<int>(
+            key: const ValueKey('dd'),
+            value: 0,
+            items: [
+              DropdownMenuItem(
+                value: 0,
+                enabled: false,
+                onTap: () => events.add('tap'),
+                child: const Text('Former member'),
+              ),
+              const DropdownMenuItem(value: 1, child: Text('Alex')),
+            ],
+            onChanged: (value) => events.add('changed'),
+          ),
+        ),
+      );
+      expect(tester.get('dd').props['disabledIndices'], [0]);
+      await tester.emit(tester.eventIdOf('dd'), {'index': 0});
+      expect(events, isEmpty);
+    });
+
     test('DropdownButton reports the value of the item chosen', () async {
       final tester = _mount(
         (context, state) => Scaffold(

@@ -654,7 +654,7 @@ class FlutterUIRenderer
       case 'Canvas':
         return _box(p, children, context, canvas: true);
       case 'Dropdown':
-        return _dropdown(p);
+        return _dropdown(p, children, context);
       case 'DatePicker':
       case 'TimePicker':
         // Keyed by the picker, so the same one rendered again keeps its
@@ -2794,7 +2794,12 @@ class FlutterUIRenderer
   /// DropdownButtonFormField is made of - rather than the form field itself:
   /// the form field keeps the selection in its State, and here the selection
   /// is the tree's.
-  Widget _dropdown(Map<String, dynamic> p) {
+  Widget _dropdown(
+    Map<String, dynamic> p,
+    List<WidgetNode> children,
+    BuildContext context,
+  ) {
+    final disabled = (p['disabledIndices'] as List? ?? const []).toSet();
     final items = [for (final item in (p['items'] as List? ?? const [])) '$item'];
     final index = _double(p['selectedIndex'])?.toInt();
     // An index outside the list is no selection, not an assertion.
@@ -2822,7 +2827,10 @@ class FlutterUIRenderer
             for (final (i, item) in items.indexed)
               DropdownMenuItem(
                 value: i,
-                child: Text(item, overflow: TextOverflow.ellipsis),
+                enabled: !disabled.contains(i),
+                child: children.length == items.length
+                    ? buildNode(children[i], context)
+                    : Text(item, overflow: TextOverflow.ellipsis),
               ),
           ],
           onChanged: enabled

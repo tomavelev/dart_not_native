@@ -6476,7 +6476,11 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
         // The hint, when it is shown, is the first option and not an item.
         final index =
             select.selectedIndex - (state.placeholder == null ? 0 : 1);
-        if (eventId is! String || index < 0) return;
+        if (eventId is! String ||
+            index < 0 ||
+            (now['disabledIndices'] as List?)?.contains(index) == true) {
+          return;
+        }
         handleEvent(eventId, {..._data(now), 'index': index});
       }).toJS,
     );
@@ -6538,7 +6542,13 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
         );
       }
     }
-    final index = chosen == null ? 0 : chosen + (placeholder == null ? 0 : 1);
+    final offset = placeholder == null ? 0 : 1;
+    final disabled = (p['disabledIndices'] as List? ?? const []).toSet();
+    for (var i = 0; i < items.length; i++) {
+      final option = select.options.item(i + offset)! as web.HTMLOptionElement;
+      option.disabled = disabled.contains(i);
+    }
+    final index = chosen == null ? 0 : chosen + offset;
     if (select.selectedIndex != index) select.selectedIndex = index;
     root.classList.toggle('dnn-dropdown--empty', chosen == null);
     select.disabled = p['enabled'] == false;
