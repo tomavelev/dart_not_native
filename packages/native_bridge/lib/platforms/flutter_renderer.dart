@@ -2807,10 +2807,11 @@ class FlutterUIRenderer
         ? index
         : null;
     final enabled = p['enabled'] != false;
-    final field = InputDecorator(
+    final label = _optString(p['label']);
+    final decorator = InputDecorator(
       isEmpty: selected == null,
       decoration: InputDecoration(
-        labelText: _optString(p['label']),
+        labelText: label,
         hintText: _optString(p['hint']),
         errorText: _optString(p['error']),
         enabled: enabled,
@@ -2841,6 +2842,11 @@ class FlutterUIRenderer
         ),
       ),
     );
+    // A scrolling dialog can expose the floating label separately from
+    // the button. Announce both together even after the selection changes.
+    final field = label == null
+        ? decorator
+        : Semantics(container: true, child: decorator);
     // A standalone dropdown in a Row receives unbounded width. Measure
     // its menu before laying out the decorator. Tight parents still win.
     return p['outlined'] == false ? IntrinsicWidth(child: field) : field;
