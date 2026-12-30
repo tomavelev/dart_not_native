@@ -363,6 +363,9 @@ class FlutterUIRenderer
     };
     final swiped = node.props[RootProps.backSwipePage] == true;
     var built = _buildNode(node, context);
+    if (node.props['mergeSemantics'] == true) {
+      built = _inside(built, (child) => MergeSemantics(child: child));
+    }
     if (node.props['autofillGroup'] == true) {
       built = _inside(built, (child) => AutofillGroup(child: child));
     }

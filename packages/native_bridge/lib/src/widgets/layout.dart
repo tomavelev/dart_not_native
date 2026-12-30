@@ -1602,14 +1602,15 @@ bool _takesTouch(WidgetNode node) =>
         node.props['semanticTapEventId'] != null ||
         node.props['longPressEventId'] != null);
 
-/// Flutter merges the semantics of a subtree into one announcement; each
-/// platform control already is one here, so this is its child.
+/// Ask the Flutter renderer to announce the subtree as one control.
 class MergeSemantics extends Widget {
   const MergeSemantics({super.key, this.child});
   final Widget? child;
   @override
-  WidgetNode _render(_Owner owner) =>
-      _passOn(owner, this, child ?? const SizedBox.shrink());
+  WidgetNode _render(_Owner owner) => _withProps(
+    _passOn(owner, this, child ?? const SizedBox.shrink()),
+    const {'mergeSemantics': true},
+  );
 }
 
 /// Hides its child from screen readers - decoration that would only be noise.
