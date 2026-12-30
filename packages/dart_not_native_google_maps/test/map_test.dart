@@ -8,7 +8,46 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart'
     as api;
 
-class _Platform extends api.GoogleMapsFlutterPlatform {
+// Use the plugin's event streams so the real controller can subscribe.
+class _Platform extends api.MethodChannelGoogleMapsFlutter {
+  late int viewId;
+  late PlatformViewCreatedCallback createView;
+  final initialized = <int>[];
+  final moves = <(int, CameraUpdate)>[];
+  final disposed = <int>[];
+
+  @override
+  Future<void> init(int mapId) async {
+    initialized.add(mapId);
+    // Map creation also flushes queued overlay updates from earlier builds.
+    final channel = ensureChannelInitialized(mapId);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async => null);
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(channel, null);
+      channel.setMethodCallHandler(null);
+    });
+    await super.init(mapId);
+  }
+
+  // The method-channel implementation does not support ground overlays.
+  @override
+  Future<void> updateGroundOverlays(
+    api.GroundOverlayUpdates updates, {
+    required int mapId,
+  }) async {}
+
+  @override
+  Future<void> moveCamera(CameraUpdate update, {required int mapId}) async {
+    moves.add((mapId, update));
+  }
+
+  @override
+  void dispose({required int mapId}) {
+    disposed.add(mapId);
+  }
+
   @override
   Widget buildViewWithConfiguration(
     int creationId,
@@ -16,15 +55,60 @@ class _Platform extends api.GoogleMapsFlutterPlatform {
     required api.MapWidgetConfiguration widgetConfiguration,
     api.MapConfiguration mapConfiguration = const api.MapConfiguration(),
     api.MapObjects mapObjects = const api.MapObjects(),
-  }) => const SizedBox.expand();
+  }) {
+    viewId = creationId;
+    createView = onPlatformViewCreated;
+    return const SizedBox.expand();
+  }
 }
 
 void main() {
+  late _Platform platform;
   setUp(() {
     final original = api.GoogleMapsFlutterPlatform.instance;
-    api.GoogleMapsFlutterPlatform.instance = _Platform();
+    platform = _Platform();
+    api.GoogleMapsFlutterPlatform.instance = platform;
     addTearDown(() => api.GoogleMapsFlutterPlatform.instance = original);
   });
+
+  testWidgets(
+    'the host receives a usable controller until the map is removed',
+    (tester) async {
+      final controllers = <GoogleMapController>[];
+      final app = d.hostApp(
+        GoogleMapView(
+          slotId: 'camera',
+          height: 200,
+          initialCameraPosition: const CameraPosition(target: LatLng(1, 2)),
+          onMapCreated: controllers.add,
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: NativeUIAppHost(app: app)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(controllers, isEmpty);
+
+      final id = platform.viewId;
+      platform.createView(id);
+      await tester.pumpAndSettle();
+      expect(platform.initialized, [id]);
+      expect(controllers, hasLength(1));
+      final controller = controllers.single;
+      final update = CameraUpdate.newLatLng(const LatLng(3, 4));
+      await controller.moveCamera(update);
+      expect(platform.moves, [(id, update)]);
+      expect(platform.disposed, isEmpty);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      expect(platform.disposed, [id]);
+      expect(() => controller.moveCamera(update), throwsStateError);
+      expect(platform.moves, hasLength(1));
+    },
+  );
 
   testWidgets(
     'updates pins immediately by default and preserves route overlays',
