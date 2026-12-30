@@ -4,6 +4,32 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('a dropdown validation error stays in the hint', (tester) async {
+    final field = d.DropdownButtonFormField<int>(
+      decoration: const d.InputDecoration(labelText: 'Birth year'),
+      forceErrorText: 'Choose a birth year',
+      items: const [d.DropdownMenuItem(value: 2019, child: d.Text('2019'))],
+      onChanged: (_) {},
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(children: [NativeUIAppHost(app: d.hostApp(field))]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.text('Birth year')),
+      isSemantics(
+        label: 'Birth year',
+        hint: 'Choose a birth year',
+        isButton: true,
+        hasTapAction: true,
+      ),
+    );
+  });
+
   testWidgets(
     'a dialog dropdown announces its label and current year together',
     (tester) async {
