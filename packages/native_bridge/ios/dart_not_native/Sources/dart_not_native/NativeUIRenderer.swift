@@ -1481,6 +1481,8 @@ class NativeUIRenderer {
     defer { (view as? DnnBoxView)?.announceChanges() }
     // A slot's child is its fallback, which this renderer never draws.
     if type == "FlutterSlot" { return true }
+    // Dropdown rows are Flutter widgets. The native menu uses the item labels.
+    if type == "Dropdown" { return true }
 
     let oldKids = childNodes(oldNode)
     let newKids = childNodes(newNode)

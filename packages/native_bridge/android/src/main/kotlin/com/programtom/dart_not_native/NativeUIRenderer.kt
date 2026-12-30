@@ -1765,6 +1765,8 @@ class NativeUIRenderer(
         // A slot's child is the fallback for renderers with no engine to show
         // through; there is no view of it here to walk.
         if (newNode["type"] == "FlutterSlot") return true
+        // Dropdown rows are Flutter widgets. The native adapter uses the item labels.
+        if (newNode["type"] == "Dropdown") return true
 
         val oldKids = childNodes(oldNode)
         val newKids = childNodes(newNode)

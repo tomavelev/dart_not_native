@@ -65,6 +65,33 @@ Set<String> handledTypes(
 }
 
 void main() {
+  test('native dropdowns patch props and skip Flutter menu rows', () {
+    const kotlin =
+        'android/src/main/kotlin/com/programtom/dart_not_native/'
+        'NativeUIRenderer.kt';
+    const swift =
+        'ios/dart_not_native/Sources/dart_not_native/NativeUIRenderer.swift';
+    for (final (path, opening, guard) in [
+      (
+        kotlin,
+        'private fun patchNode(',
+        'if (newNode["type"] == "Dropdown") return true',
+      ),
+      (
+        swift,
+        'private func patchNode(',
+        'if type == "Dropdown" { return true }',
+      ),
+    ]) {
+      final body = handlerBody(path, opening);
+      final props = body.indexOf('patchSelf(');
+      final skip = body.indexOf(guard);
+      expect(props, greaterThanOrEqualTo(0), reason: path);
+      expect(skip, greaterThan(props), reason: path);
+      expect(body.indexOf('childNodes('), greaterThan(skip), reason: path);
+    }
+  });
+
   test('plain Android fields replace the named suffix action on patch', () {
     const path =
         'android/src/main/kotlin/com/programtom/dart_not_native/NativeUIRenderer.kt';
