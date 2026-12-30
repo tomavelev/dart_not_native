@@ -83,7 +83,6 @@ bool _checkProperties(_Owner owner, Widget widget) {
       check('DropdownButton.elevation', widget.elevation, 8);
       check('DropdownButton.style', widget.style);
       check('DropdownButton.underline', widget.underline);
-      check('DropdownButton.icon', widget.icon);
       check('DropdownButton.isDense', widget.isDense, false);
       check('DropdownButton.dropdownColor', widget.dropdownColor);
       check('DropdownButton.borderRadius', widget.borderRadius);

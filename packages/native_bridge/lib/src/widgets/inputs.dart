@@ -1550,6 +1550,7 @@ WidgetNode _dropdown<T>(
   required ValueChanged<T?>? onChanged,
   required bool outlined,
   bool expanded = false,
+  Widget? icon,
   String? label,
   String? hint,
   String? error,
@@ -1561,6 +1562,7 @@ WidgetNode _dropdown<T>(
     items: [
       for (final item in choices) _plainText(item.child, owner) ?? '${item.value}',
     ],
+    icon: icon == null ? null : _renderChild(owner, icon, 'icon'),
     itemChildren: choices.any((item) => item.child is! Text)
         ? _renderAll(choices, owner, tight: expanded)
         : const [],
@@ -1619,8 +1621,11 @@ class DropdownButton<T> extends Widget {
   final int elevation;
   final TextStyle? style;
   final Widget? underline;
-  final Widget? icon;
   final bool isDense;
+
+  /// Replaces the Flutter dropdown arrow. Native menus and web selects
+  /// use their platform indicators.
+  final Widget? icon;
 
   /// Fills the width it is offered.
   final bool isExpanded;
@@ -1638,6 +1643,7 @@ class DropdownButton<T> extends Widget {
       onChanged: onChanged,
       outlined: false,
       expanded: isExpanded,
+      icon: icon,
       hint: _plainText(onChanged == null ? (disabledHint ?? hint) : hint, owner),
       id: _idOf(key),
     );
@@ -1676,6 +1682,9 @@ class DropdownButtonFormField<T> extends FormField<T> {
   final bool isExpanded;
   final bool isDense;
   final TextStyle? style;
+
+  /// Replaces the Flutter dropdown arrow. Native menus and web selects
+  /// use their platform indicators.
   final Widget? icon;
   final Color? dropdownColor;
   final BorderRadius? borderRadius;
@@ -1713,6 +1722,7 @@ class _DropdownFormFieldState<T> extends FormFieldState<T> {
             },
       outlined: true,
       expanded: field.isExpanded,
+      icon: field.icon,
       label: decoration.labelText ?? _stringOf(decoration.label, owner),
       hint: decoration.hintText ?? _plainText(field.hint, owner),
       error: errorText ?? decoration.errorText,
