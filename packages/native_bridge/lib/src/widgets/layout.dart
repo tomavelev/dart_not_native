@@ -1501,7 +1501,7 @@ class AbsorbPointer extends Widget {
 /// [label], [value] and [hint] are what is said. [header], [button] and
 /// [image] say what the child is, [liveRegion] has its changes announced,
 /// and [excludeSemantics] leaves the label in place of everything inside.
-/// [selected] and [enabled] describe the control. [onTap] handles assistive
+/// [checked], [selected] and [enabled] describe the control. [onTap] handles assistive
 /// activation independently of a child's pointer gesture. A disabled control
 /// keeps its description but offers no activation.
 class Semantics extends Widget {
@@ -1516,6 +1516,7 @@ class Semantics extends Widget {
     this.hint,
     this.button,
     this.header,
+    this.checked,
     this.selected,
     this.enabled,
     this.image,
@@ -1531,6 +1532,7 @@ class Semantics extends Widget {
   final String? hint;
   final bool? button;
   final bool? header;
+  final bool? checked;
   final bool? selected;
   final bool? enabled;
   final bool? image;
@@ -1552,6 +1554,7 @@ class Semantics extends Widget {
     final live = liveRegion == true;
     final action = onTap;
     final state = <String, dynamic>{
+      'semanticChecked': ?checked,
       'selected': ?selected,
       if (enabled != null) 'disabled': !enabled!,
     };

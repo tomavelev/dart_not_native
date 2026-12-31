@@ -4,6 +4,66 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('checked popup rows expose their state and action together', (
+    tester,
+  ) async {
+    final selected = <int>[];
+    final app = d.hostApp(
+      d.PopupMenuButton<int>(
+        initialValue: 1,
+        onSelected: selected.add,
+        itemBuilder: (_) => const [
+          d.CheckedPopupMenuItem(
+            value: 1,
+            checked: true,
+            child: d.Text('City'),
+          ),
+          d.CheckedPopupMenuItem(value: 2, child: d.Text('Cottage')),
+          d.CheckedPopupMenuItem(
+            value: 3,
+            enabled: false,
+            checked: true,
+            child: d.Text('Unavailable'),
+          ),
+          d.PopupMenuItem(value: 4, child: d.Text('New household')),
+        ],
+        child: const d.Text('Switch'),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: NativeUIAppHost(app: app)),
+      ),
+    );
+    await tester.tap(find.text('Switch'));
+    await tester.pumpAndSettle();
+
+    // City and Unavailable each have one tick, including the initial row.
+    expect(find.byIcon(Icons.check), findsNWidgets(2));
+    for (final name in ['City', 'Cottage', 'Unavailable']) {
+      final enabled = name != 'Unavailable';
+      expect(find.semantics.byLabel(name), findsOne);
+      expect(
+        tester.getSemantics(find.text(name)),
+        isSemantics(
+          label: name,
+          hasCheckedState: true,
+          isChecked: name != 'Cottage',
+          hasEnabledState: true,
+          isEnabled: enabled,
+          hasTapAction: enabled,
+        ),
+      );
+    }
+    expect(
+      tester.getSemantics(find.text('New household')),
+      isSemantics(hasCheckedState: false, hasTapAction: true),
+    );
+    tester.semantics.tap(find.semantics.byLabel('Cottage'));
+    await tester.pumpAndSettle();
+    expect(selected, [2]);
+  });
+
   testWidgets('a custom popup child has a tooltip', (tester) async {
     final app = d.hostApp(
       d.PopupMenuButton<int>(

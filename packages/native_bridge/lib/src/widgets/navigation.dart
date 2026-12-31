@@ -687,7 +687,8 @@ class CheckedPopupMenuItem<T> extends PopupMenuItem<T> {
 /// takes arbitrary rows, so it is a dialog of them - the [SimpleDialog] an app
 /// would write by hand - and [position] is accepted and not used. The entry
 /// that [PopupMenuEntry.represents] [initialValue] is marked with a tick,
-/// where Flutter scrolls the menu to it and highlights it.
+/// where Flutter scrolls the menu to it and highlights it. A
+/// [CheckedPopupMenuItem] always uses its own checked state for the tick.
 ///
 /// Padding, constraints and Material styling apply to the entry panel inside
 /// the dialog. A bounded height lets the entries scroll within the panel.
@@ -744,23 +745,32 @@ Future<PopupMenuItem<T>?> _pickFromMenu<T>(
   context: context,
   routeSettings: routeSettings,
   builder: (menu) {
+    Widget menuRow(PopupMenuItem<T> entry) {
+      final row = InkWell(
+        onTap: entry.enabled ? () => Navigator.pop(menu, entry) : null,
+        child: entry is! CheckedPopupMenuItem<T> &&
+                initialValue != null &&
+                entry.represents(initialValue)
+            ? Row(
+                children: [
+                  Expanded(child: entry),
+                  const Icon(Icons.check, size: 20),
+                  const SizedBox(width: 8),
+                ],
+              )
+            : entry,
+      );
+      if (entry is! CheckedPopupMenuItem<T>) return row;
+      return Semantics(
+        checked: entry.checked,
+        enabled: entry.enabled,
+        child: row,
+      );
+    }
+
     final rows = <Widget>[
       for (final entry in items)
-        if (entry is PopupMenuItem<T>)
-          InkWell(
-            onTap: entry.enabled ? () => Navigator.pop(menu, entry) : null,
-            child: initialValue != null && entry.represents(initialValue)
-                ? Row(
-                    children: [
-                      Expanded(child: entry),
-                      const Icon(Icons.check, size: 20),
-                      const SizedBox(width: 8),
-                    ],
-                  )
-                : entry,
-          )
-        else
-          entry,
+        if (entry is PopupMenuItem<T>) menuRow(entry) else entry,
     ];
     SimpleDialog dialog(List<Widget> children) => SimpleDialog(
       title: title == null ? null : Text(title),
@@ -860,7 +870,7 @@ class PopupMenuButton<T> extends StatelessWidget {
 
   final PopupMenuItemBuilder<T> itemBuilder;
 
-  /// The value whose entry is marked when the menu opens.
+  /// The value marked on ordinary entries. Checked entries own their tick.
   final T? initialValue;
   final VoidCallback? onOpened;
   final PopupMenuItemSelected<T>? onSelected;
