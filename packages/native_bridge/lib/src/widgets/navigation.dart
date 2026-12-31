@@ -4021,6 +4021,7 @@ class TabBar extends Widget implements PreferredSizeWidget {
     required this.tabs,
     this.controller,
     this.isScrollable = false,
+    this.labelPadding,
     this.onTap,
     this.indicatorColor,
     this.labelColor,
@@ -4035,19 +4036,21 @@ class TabBar extends Widget implements PreferredSizeWidget {
   final TabController? controller;
   final ValueChanged<int>? onTap;
 
-  /// Accepted and not carried: the strip is the platform's own.
   final bool isScrollable;
+  final EdgeInsetsGeometry? labelPadding;
+  final double indicatorWeight;
+
+  /// Accepted and not carried: the strip is the platform's own.
   final Color? indicatorColor;
   final Color? labelColor;
   final Color? unselectedLabelColor;
   final TextStyle? labelStyle;
   final TextStyle? unselectedLabelStyle;
-  final double indicatorWeight;
   final Object? tabAlignment;
   final Color? dividerColor;
 
   @override
-  Size get preferredSize => const Size.fromHeight(46);
+  Size get preferredSize => Size.fromHeight(46 + indicatorWeight);
 
   @override
   WidgetNode _render(_Owner owner) {
@@ -4066,6 +4069,9 @@ class TabBar extends Widget implements PreferredSizeWidget {
           tab is Tab ? tab._label(owner) : (_plainText(tab, owner) ?? ''),
       ],
       selectedIndex: controller.index,
+      isScrollable: isScrollable,
+      labelPadding: labelPadding?._resolved._ltrb,
+      indicatorWeight: indicatorWeight,
       onChanged: (index) {
         controller.index = index;
         onTap?.call(index);

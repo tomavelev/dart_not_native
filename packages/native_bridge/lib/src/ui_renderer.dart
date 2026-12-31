@@ -706,6 +706,9 @@ class UIBuilder {
   static WidgetNode tabs({
     required List<String> tabs,
     required int selectedIndex,
+    bool? isScrollable,
+    List<double>? labelPadding,
+    double? indicatorWeight,
     String? eventId,
     void Function(int index)? onChanged,
     String? id,
@@ -724,6 +727,9 @@ class UIBuilder {
         'eventId': _require(eventId, 'tabs'),
         'tabs': tabs,
         'selectedIndex': selectedIndex,
+        'isScrollable': ?isScrollable,
+        'labelPadding': ?labelPadding,
+        'indicatorWeight': ?indicatorWeight,
         if (id != null) 'id': id,
       },
     );
