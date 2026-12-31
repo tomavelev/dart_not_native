@@ -1120,7 +1120,7 @@ abstract class Route<T> {
   NavigatorState? get navigator => _navigator;
 
   /// Whether this is the bottom of the stack: the page the app started on.
-  bool get isFirst => _navigator == null || _navigator!._isFirst(this);
+  bool get isFirst => _navigator?._isFirst(this) ?? false;
 
   /// Whether this is the page on screen.
   bool get isCurrent => _navigator != null && _navigator!._isCurrent(this);
@@ -1165,7 +1165,7 @@ abstract class ModalRoute<T> extends Route<T> {
   static RoutePredicate withName(String name) =>
       (route) => route.settings.name == name;
 
-  bool get canPop => !isFirst;
+  bool get canPop => isActive && !isFirst;
 
   /// The page, for a route written as Flutter's are: built with its
   /// animation complete, since the move is the renderer's (see
@@ -1548,7 +1548,10 @@ final Expando<Object> _namedArguments = Expando<Object>('route arguments');
 /// A place in the named history, as the route a [RoutePredicate] is asked
 /// about.
 class _HistoryRoute extends ModalRoute<Object?> {
-  _HistoryRoute(RouteEntry entry)
+  @override
+  final bool isFirst;
+
+  _HistoryRoute(RouteEntry entry, this.isFirst)
     : super(
         settings: RouteSettings(
           name: entry.path,
@@ -1855,6 +1858,7 @@ class NavigatorState extends State<Navigator> implements _BackSwipeable {
     TO? result,
   }) {
     if (_routes.isEmpty) {
+      _complete(_base, result);
       _baseReplaced = true;
     } else {
       _complete(_routes.removeLast(), result);
@@ -1871,6 +1875,7 @@ class NavigatorState extends State<Navigator> implements _BackSwipeable {
       _complete(_routes.removeLast(), null);
     }
     if (_routes.isEmpty && !_baseReplaced && !predicate(_base)) {
+      _complete(_base, null);
       _baseReplaced = true;
     }
     return push<T>(newRoute);
@@ -1985,6 +1990,7 @@ class NavigatorState extends State<Navigator> implements _BackSwipeable {
       final route = _namedRoute<T>(newRouteName, arguments);
       if (route == null) return null;
       if (_routes.isEmpty && !_baseReplaced && !predicate(_base)) {
+        _complete(_base, null);
         _baseReplaced = true;
       }
       return push<T>(route);
@@ -1994,7 +2000,9 @@ class NavigatorState extends State<Navigator> implements _BackSwipeable {
         arguments,
         (nav) => nav.router.navigateAndRemoveUntil(
           newRouteName,
-          (entry) => predicate(_HistoryRoute(entry)),
+          (entry) => predicate(
+            _HistoryRoute(entry, identical(entry, nav.router.state.history.first)),
+          ),
           params: arguments is Map<String, dynamic> ? arguments : null,
         ),
       ),
@@ -2108,8 +2116,15 @@ class NavigatorState extends State<Navigator> implements _BackSwipeable {
       (_host._router?.canPop() ?? false) ||
       (_host.routerNav?.router.state.canGoBack ?? false);
 
-  /// Pops pages until [predicate] is true of the one on screen.
+  /// Pops modal routes and then pages until [predicate] matches.
   void popUntil(RoutePredicate predicate) {
+    // Match pop()'s host-wide overlay order. Never pop a page from under
+    // a matching modal or an overlay that has no route to test.
+    while (_host._overlays.isNotEmpty) {
+      final route = _host._overlays.last.route;
+      if (route == null || predicate(route)) return;
+      _host.popOverlay();
+    }
     var popped = false;
     while (_routes.length > (_baseReplaced ? 1 : 0) &&
         !predicate(_routes.last)) {
@@ -2147,6 +2162,7 @@ class NavigatorState extends State<Navigator> implements _BackSwipeable {
         _host._dismiss(entry, null);
       }
     }
+    if (!_baseReplaced) _complete(_base, null);
     for (final route in _routes) {
       _complete(route, null);
     }

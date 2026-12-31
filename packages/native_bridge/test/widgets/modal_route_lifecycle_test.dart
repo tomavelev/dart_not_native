@@ -21,6 +21,71 @@ void main() {
     });
   });
 
+  test('popUntil stops at a named modal before reaching the page', () async {
+    late BuildContext dialog;
+    final answer = showDialog<String>(
+      context: page,
+      routeSettings: const RouteSettings(name: '/confirm'),
+      builder: (context) {
+        dialog = context;
+        return const Text('Confirm');
+      },
+    );
+    await pumpEventQueue();
+    final route = ModalRoute.of<String>(dialog)!;
+    final sheet = showModalBottomSheet<int>(
+      context: dialog,
+      builder: (_) => const Text('Choice'),
+    );
+    await pumpEventQueue();
+    Navigator.popUntil(dialog, ModalRoute.withName('/confirm'));
+    await pumpEventQueue();
+    expect(ui.hasText('Choice'), isFalse);
+    expect(await sheet, isNull);
+    expect(route.isCurrent, isTrue);
+    Navigator.popUntil(dialog, (candidate) => candidate.isFirst);
+    await pumpEventQueue();
+    expect(ui.hasText('Confirm'), isFalse);
+    expect(await answer, isNull);
+    expect(ModalRoute.of(page)!.isCurrent, isTrue);
+  });
+
+  test('dismissed routes do not become the first route', () async {
+    late ModalRoute<dynamic> modal;
+    final answer = showDialog<void>(
+      context: page,
+      builder: (context) {
+        modal = ModalRoute.of(context)!;
+        return const Text('Confirm');
+      },
+    );
+    await pumpEventQueue();
+    Navigator.pop(page);
+    await answer;
+    expect(modal.isFirst, isFalse);
+    expect(modal.canPop, isFalse);
+  });
+
+  test('replacing the first page completes its route with the result', () async {
+    final home = ModalRoute.of(page)!;
+    Navigator.of(page).pushReplacement<void, String>(
+      MaterialPageRoute<void>(builder: (_) => const Text('New')),
+      result: 'done',
+    );
+    expect(home.isActive, isFalse);
+    expect(await home.popped, 'done');
+    expect(ui.hasText('New'), isTrue);
+  });
+
+  test('the original page detaches when its navigator unmounts', () async {
+    final home = ModalRoute.of(page)!;
+    ui.app.unmount();
+    expect(home.isActive, isFalse);
+    expect(home.isCurrent, isFalse);
+    expect(home.isFirst, isFalse);
+    expect(await home.popped, isNull);
+  });
+
   test(
     'a dismissed dialog cannot pop a replacement through a late callback',
     () async {
