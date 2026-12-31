@@ -10,6 +10,7 @@ void main() {
     final selected = <int>[];
     final app = d.hostApp(
       d.PopupMenuButton<int>(
+        initialValue: 1,
         onSelected: selected.add,
         itemBuilder: (_) => const [
           d.CheckedPopupMenuItem(
@@ -37,6 +38,8 @@ void main() {
     await tester.tap(find.text('Switch'));
     await tester.pumpAndSettle();
 
+    // City and Unavailable each have one tick, including the initial row.
+    expect(find.byIcon(Icons.check), findsNWidgets(2));
     for (final name in ['City', 'Cottage', 'Unavailable']) {
       final enabled = name != 'Unavailable';
       expect(find.semantics.byLabel(name), findsOne);

@@ -1501,7 +1501,7 @@ class AbsorbPointer extends Widget {
 /// [label], [value] and [hint] are what is said. [header], [button] and
 /// [image] say what the child is, [liveRegion] has its changes announced,
 /// and [excludeSemantics] leaves the label in place of everything inside.
-/// [selected] and [enabled] describe the control. [onTap] handles assistive
+/// [checked], [selected] and [enabled] describe the control. [onTap] handles assistive
 /// activation independently of a child's pointer gesture. A disabled control
 /// keeps its description but offers no activation.
 class Semantics extends Widget {

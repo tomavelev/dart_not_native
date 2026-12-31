@@ -1076,6 +1076,32 @@ void main() {
       expect(attr(box(), 'aria-pressed'), 'false');
     });
 
+    test('checked rows expose one keyboard action and clear stale state', () async {
+      listen(['select']);
+      WidgetNode row(bool? checked, {bool disabled = false}) => node('Box', {
+        'id': 'city',
+        'semanticChecked': ?checked,
+        'disabled': disabled,
+        if (!disabled) 'tapEventId': 'select',
+      }, [text('City')]);
+
+      await renderer.render(row(true));
+      expect(attr(box(), 'role'), 'checkbox');
+      expect(attr(box(), 'aria-checked'), 'true');
+      box().dispatchEvent(key(' '));
+      expect(events, ['select']);
+      await renderer.render(row(false, disabled: true));
+      expect(attr(box(), 'role'), 'checkbox');
+      expect(attr(box(), 'aria-checked'), 'false');
+      expect(attr(box(), 'aria-disabled'), 'true');
+      expect(attr(box(), 'tabindex'), isNull);
+      box().dispatchEvent(key('Enter'));
+      expect(events, ['select']);
+      await renderer.render(row(null));
+      expect(attr(box(), 'role'), 'button');
+      expect(attr(box(), 'aria-checked'), isNull);
+    });
+
     test('selected is aria-pressed, and follows a patch', () async {
       WidgetNode chip(bool on) => node(
         'Box',

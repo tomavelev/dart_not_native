@@ -4876,7 +4876,8 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
 
   /// What inside a box takes a press of its own.
   static const String _pressable =
-      'button, a[href], input, select, textarea, [data-tap], [role="button"]';
+      'button, a[href], input, select, textarea, [data-tap], [role="button"], '
+      '[role="checkbox"]';
 
   /// Whether what a box says of itself has to be looked at again when only
   /// its children changed.
@@ -4886,6 +4887,7 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     return p['tapEventId'] is String ||
         p['semanticTapEventId'] is String ||
         p['semanticRole'] == 'button' ||
+        p['semanticChecked'] is bool ||
         p['excludeSemantics'] == true ||
         (p['tooltip'] != null && p['semanticLabel'] == null);
   }
@@ -4918,7 +4920,9 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     final live = p['liveRegion'] == true;
     final exclude = p['excludeSemantics'] == true;
     final selected = p['selected'];
+    final checked = p['semanticChecked'];
     if (fresh &&
+        checked is! bool &&
         selected is! bool &&
         !tap &&
         !live &&
@@ -4951,11 +4955,14 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     final name = label ?? (tooltip != null && !_speaks(host) ? tooltip : null);
     // An explicit button role must also leave nested actions (such as
     // Delete on a selectable chip) exposed as independent controls.
+    // These popup rows live in a dialog, not an ARIA menu. A checkbox
+    // conveys both states even when the disabled row has no tap handler.
+    final control = checked is bool ? 'checkbox' : stated;
     final holdsControl =
-        (stated == 'button' || (tap && stated == null)) &&
+        (checked is bool || stated == 'button' || (tap && stated == null)) &&
         host.querySelector(_pressable) != null;
     final role =
-        (holdsControl ? 'group' : stated) ??
+        (holdsControl ? 'group' : control) ??
         (tap
             ? 'button'
             : name == null
@@ -4966,7 +4973,12 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
             : (canvas || label == null ? 'img' : 'group'));
     final progress = role == 'progressbar';
     _attr(box, 'role', role);
-    if (stated == 'button' && p['disabled'] == true && p['ignorePointer'] != true) {
+    if (!fresh || checked is bool) {
+      _attr(box, 'aria-checked', role == 'checkbox' ? '$checked' : null);
+    }
+    if ((stated == 'button' || checked is bool) &&
+        p['disabled'] == true &&
+        p['ignorePointer'] != true) {
       // aria-disabled on a group would also disable its independent controls.
       _attr(box, 'aria-disabled', holdsControl ? null : 'true');
     }
