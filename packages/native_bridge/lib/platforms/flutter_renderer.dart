@@ -5246,7 +5246,7 @@ class _NodeBoxState extends State<_NodeBox> {
           },
           onTapCancel: tapDown == null ? null : lost,
           onTapUp: (details) => _down = details.globalPosition,
-          onTap: () => _point(tap, _down),
+          onTap: tap == null ? null : () => _point(tap, _down),
           onDoubleTap: doubleTap == null
               ? null
               : () => _point(doubleTap, _down),

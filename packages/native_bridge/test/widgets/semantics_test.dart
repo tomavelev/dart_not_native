@@ -145,6 +145,19 @@ void main() {
   });
 
   group('a control in a list tile is named by the tile', () {
+    test('control tiles do not add a competing button role', () {
+      for (final tile in [
+        CheckboxListTile(value: false, onChanged: (_) {}),
+        SwitchListTile(value: true, onChanged: (_) {}),
+        RadioListTile<int>(value: 1, groupValue: 0, onChanged: (_) {}),
+      ]) {
+        expect(
+          _nodes(tile).map((node) => node.props['semanticRole']),
+          isNot(contains('button')),
+        );
+      }
+    });
+
     test('checkbox', () {
       final box = _byId(
         CheckboxListTile(

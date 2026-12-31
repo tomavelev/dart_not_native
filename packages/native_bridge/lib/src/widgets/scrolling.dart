@@ -1722,6 +1722,7 @@ class ListTile extends Widget {
     this.horizontalTitleGap,
     this.minVerticalPadding,
     this.minLeadingWidth,
+    this.internalAddSemanticForOnTap = true,
   });
   final Widget? leading;
   final Widget? title;
@@ -1756,6 +1757,9 @@ class ListTile extends Widget {
   final double? minVerticalPadding;
   final double? minLeadingWidth;
 
+  /// Control tiles supply their own role through the embedded control.
+  final bool internalAddSemanticForOnTap;
+
   @override
   WidgetNode _render(_Owner owner) {
     final scheme = _themeOf(owner).colorScheme;
@@ -1789,7 +1793,7 @@ class ListTile extends Widget {
     final radius = shape is RoundedRectangleBorder
         ? (shape as RoundedRectangleBorder).borderRadius._resolved._uniform
         : null;
-    return UIBuilder.box(
+    final tile = UIBuilder.box(
       minHeight: minHeight,
       // A tile is as wide as the list it is in, whatever is in it: the row
       // below needs that width for the title to take what is left of it.
@@ -1858,6 +1862,12 @@ class ListTile extends Widget {
         ],
       ),
     );
+    if (!internalAddSemanticForOnTap || (tap == null && hold == null)) {
+      return tile;
+    }
+    // Preserve an explicit false as well as true so the host can distinguish
+    // an enabled button from a box with no enabled state.
+    return _withProps(tile, {'semanticRole': 'button', 'disabled': !enabled});
   }
 }
 
@@ -2025,6 +2035,7 @@ class CheckboxListTile extends StatelessWidget {
     final leads = controlAffinity == ListTileControlAffinity.leading;
     return MergeSemantics(
       child: ListTile(
+        internalAddSemanticForOnTap: false,
         leading: leads ? control : secondary,
         title: title,
         subtitle: subtitle,
@@ -2105,6 +2116,7 @@ class SwitchListTile extends StatelessWidget {
     final leads = controlAffinity == ListTileControlAffinity.leading;
     return MergeSemantics(
       child: ListTile(
+        internalAddSemanticForOnTap: false,
         leading: leads ? control : secondary,
         title: title,
         subtitle: subtitle,
@@ -2172,6 +2184,7 @@ class RadioListTile<T> extends StatelessWidget {
     // A radio leads its row unless told otherwise, as in Flutter.
     final trails = controlAffinity == ListTileControlAffinity.trailing;
     return ListTile(
+      internalAddSemanticForOnTap: false,
       leading: trails ? secondary : control,
       title: title,
       subtitle: subtitle,
