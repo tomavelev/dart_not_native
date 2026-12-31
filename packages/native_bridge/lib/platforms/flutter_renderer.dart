@@ -3392,9 +3392,6 @@ class _NodeTextFieldState extends State<_NodeTextField> {
     final p = widget.props;
     final maxLines = (FlutterUIRenderer._double(p['maxLines']) ?? 1).toInt();
 
-    final advances = p['textInputAction'] == 'next';
-    final newline = p['textInputAction'] == 'newline' &&
-        maxLines > 1 && p['obscureText'] != true;
     final minLines = FlutterUIRenderer._double(p['minLines'])?.toInt();
     final label = FlutterUIRenderer._optString(p['label']);
     // A label floats in the outline unless the app asked for it above the
@@ -3415,11 +3412,13 @@ class _NodeTextFieldState extends State<_NodeTextField> {
       minLines: p['obscureText'] == true ? null : minLines?.clamp(1, maxLines),
       cursorColor: FlutterUIRenderer._color(p['cursorColor']),
       // EditableText already moves focus for Next before calling onSubmitted.
-      textInputAction: advances
-          ? TextInputAction.next
-          : newline
-          ? TextInputAction.newline
-          : TextInputAction.done,
+      textInputAction: switch (p['textInputAction']) {
+        'go' => TextInputAction.go,
+        'next' => TextInputAction.next,
+        'newline' when maxLines > 1 && p['obscureText'] != true =>
+          TextInputAction.newline,
+        _ => TextInputAction.done,
+      },
       keyboardType: switch (p['keyboardType']) {
         'number' => TextInputType.number,
         'decimal' => const TextInputType.numberWithOptions(decimal: true),
@@ -3473,6 +3472,7 @@ class _NodeTextFieldState extends State<_NodeTextField> {
         hintText: FlutterUIRenderer._optString(p['hint'] ?? p['placeholder']),
         labelText: floating ? label : null,
         errorText: FlutterUIRenderer._optString(p['error']),
+        errorMaxLines: FlutterUIRenderer._double(p['errorMaxLines'])?.toInt(),
         helperText: FlutterUIRenderer._optString(p['helper']),
         prefixIcon: _glyph(p['prefixIcon']),
         suffixIcon: switch (_glyph(p['suffixIcon'])) {
