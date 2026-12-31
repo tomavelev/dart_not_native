@@ -17,12 +17,10 @@ flows first and the integration tests after. None of this runs in CI - see
 TESTING.md for why - so it is worth running by hand after a change to the
 Kotlin or Swift renderers.
 
-**State of these flows, 2026-10-03.** All of them were last run before the
-widget layer and the renderers grew: they drive the example apps, and none
-touches a node type added since (boxes, stacks, canvas, dropdowns, pickers,
-bottom navigation, the Flutter slot). The Android flows should still run.
-The iOS ones need the Swift renderer to compile first, and it has not been
-compiled since it gained those node types - `TODO.md` §6.1.
+The gallery flows cover touch, feedback and picker interactions alongside
+the form, focus, accessibility, counter and inbox flows. See the
+[verification issues](https://github.com/tomavelev/dart_not_native/issues?q=is%3Aissue+label%3Atesting)
+for device coverage still needed.
 
 Each flow names the entry point it needs in an `# entry:` comment, because
 every example shares one application id; the runner builds and installs that

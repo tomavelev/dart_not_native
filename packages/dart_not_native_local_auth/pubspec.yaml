@@ -4,7 +4,7 @@ description: >-
   local_auth plugin.
 version: 0.1.0
 homepage: https://programtom.com
-# Not published until dart_not_native itself is hosted; see TODO.md.
+# Not published until dart_not_native itself is hosted; see RELEASING.md.
 publish_to: none
 
 environment:

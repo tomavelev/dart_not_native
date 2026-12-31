@@ -573,5 +573,5 @@ class AnalyticsPlugin extends BasePlugin {
 
 The registry starts plugins in dependency order and rejects cycles or a
 dependency nobody registered. The framework does **not** ship device-service
-plugins — an app uses the pub.dev package directly (see `TODO.md` → *Device
-services*).
+plugins — an app uses the pub.dev package directly. See the
+[device service examples](../../docs/history/TODO.md#device-services).

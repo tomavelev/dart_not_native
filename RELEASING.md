@@ -79,10 +79,10 @@ new heading, so `git show v0.2.0` shows the release itself.
    `tool/device_check.sh android` and `tool/device_check.sh ios`, which no
    lane runs.
 
-   The iOS half of this is met for the examples and not beyond them: the
-   device check is green on a simulator and one screen of the new vocabulary
-   has been looked at, but none of the three migrated apps has run on iOS
-   (TODO.md §6.1). Say so under **Known limits** in so many words.
+   Review the [release milestone](https://github.com/tomavelev/dart_not_native/milestones)
+   and [iOS verification issues](https://github.com/tomavelev/dart_not_native/issues?q=is%3Aissue+label%3Aios+label%3Atesting).
+   Record the tested revisions, devices and any unverified flows under
+   **Known limits**.
 2. Move the CHANGELOG's `Unreleased` entries under a `## <version>` heading.
    Anything still true and unfinished belongs under **Known limits** rather
    than being dropped.
@@ -93,4 +93,4 @@ new heading, so `git show v0.2.0` shows the release itself.
 The repository is hosted, and `repository:` in the pubspec and `s.source` in
 the podspec point at it, so step 5 is a decision rather than a task. Until it
 is taken, the apps that use the framework depend on it by path or git, which
-pins them to a checkout rather than a version - TODO.md §6.5.
+pins them to a checkout. Track release preparation in [GitHub Issues](https://github.com/tomavelev/dart_not_native/issues?q=is%3Aissue+label%3Atooling).

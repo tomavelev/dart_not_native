@@ -64,7 +64,8 @@ Two things worth reading off this table, because both are easy to assume wrong:
 
 ## Frame times on a device
 
-Recorded separately, in TODO.md §1.4: the Android phone scrolls the 10k-row inbox at
+The [original device measurements](../../../../docs/history/TODO.md#14-long-lists--scrolling-holds-60hz-on-a-device-2026-09-19)
+recorded the Android phone scrolling the 10k-row inbox at
 0.7-0.8% janky frames with a 19.7 ms worst frame, in a release build.
 
 ## What is asserted rather than recorded
