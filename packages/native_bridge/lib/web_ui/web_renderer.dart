@@ -4642,7 +4642,7 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     final pan = p['panEventId'] is String;
     // What it is called and what it is are said once its children are in
     // place - see [_describeBox]. The keyboard reaches it either way.
-    final actionable = (tap || p['semanticTapEventId'] is String) &&
+    final actionable = (tap || _semanticActivation(p) is String) &&
         p['disabled'] != true;
     if (!fresh || actionable) _attr(box, 'tabindex', actionable ? '0' : null);
     if (!fresh || p['tooltip'] != null) {
@@ -4861,6 +4861,19 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     'progress': 'progressbar',
   };
 
+  // Only an explicit button offers its long press as an accessible action.
+  // Leave ordinary gesture boxes and pointer clicks alone.
+  static Object? _semanticActivation(Map<String, dynamic> p) {
+    final action = p['semanticTapEventId'];
+    if (action != null) return action;
+    if (p['semanticRole'] == 'button' &&
+        p['tapEventId'] == null &&
+        p['doubleTapEventId'] == null) {
+      return p['longPressEventId'];
+    }
+    return null;
+  }
+
   /// What inside a box takes a press of its own.
   static const String _pressable =
       'button, a[href], input, select, textarea, [data-tap], [role="button"]';
@@ -4872,6 +4885,7 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     final p = node.props;
     return p['tapEventId'] is String ||
         p['semanticTapEventId'] is String ||
+        p['semanticRole'] == 'button' ||
         p['excludeSemantics'] == true ||
         (p['tooltip'] != null && p['semanticLabel'] == null);
   }
@@ -4938,8 +4952,7 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     // An explicit button role must also leave nested actions (such as
     // Delete on a selectable chip) exposed as independent controls.
     final holdsControl =
-        tap &&
-        (stated == null || stated == 'button') &&
+        (stated == 'button' || (tap && stated == null)) &&
         host.querySelector(_pressable) != null;
     final role =
         (holdsControl ? 'group' : stated) ??
@@ -4953,6 +4966,10 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
             : (canvas || label == null ? 'img' : 'group'));
     final progress = role == 'progressbar';
     _attr(box, 'role', role);
+    if (stated == 'button' && p['disabled'] == true && p['ignorePointer'] != true) {
+      // aria-disabled on a group would also disable its independent controls.
+      _attr(box, 'aria-disabled', holdsControl ? null : 'true');
+    }
     // Keep pressed state on toggle buttons and current state on other
     // items. Clear the other attribute when the role changes.
     if (!fresh || selected is bool) {
@@ -5579,7 +5596,7 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     final p = state.props;
     if (!state.clicks &&
         (p['tapEventId'] is String || p['doubleTapEventId'] is String ||
-            p['semanticTapEventId'] is String)) {
+            _semanticActivation(p) is String)) {
       state.clicks = true;
       box.addEventListener(
         'click',
@@ -5594,7 +5611,8 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
           if (event.key != 'Enter' && event.key != ' ') return;
           if (event.target != box) return;
           if (state.props['disabled'] == true) return;
-          final eventId = state.props['semanticTapEventId'] ?? state.props['tapEventId'];
+          final eventId =
+              _semanticActivation(state.props) ?? state.props['tapEventId'];
           if (eventId is! String) return;
           // Space would otherwise scroll the page as well.
           event.preventDefault();
@@ -5784,7 +5802,7 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
   void _onClick(web.Element box, _NodeState state, web.MouseEvent event) {
     final tap = state.props['tapEventId'];
     final doubleTap = state.props['doubleTapEventId'];
-    final semantics = state.props['semanticTapEventId'];
+    final semantics = _semanticActivation(state.props);
     if (tap is! String && doubleTap is! String && semantics is! String) return;
     if (!_owns(
       box,
