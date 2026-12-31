@@ -241,7 +241,7 @@ void main() {
     expect(tester.get('email').props['focusVersion'], version);
   });
 
-  test('a field that was not given a node sends no focus events', () {
+  test('an implicit node needs no extra wire ID or initial focus request', () {
     tester = AppTester.widget(const _Form());
 
     final events = tester.get('name').props.keys.toList();

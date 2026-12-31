@@ -105,6 +105,7 @@ part 'src/widgets/diagnostics.dart';
 part 'src/widgets/restoration.dart';
 part 'src/widgets/editing.dart';
 part 'src/widgets/inputs.dart';
+part 'src/widgets/focus_traversal.dart';
 part 'src/widgets/scrolling.dart';
 part 'src/widgets/navigation.dart';
 part 'src/widgets/gestures.dart';
@@ -1100,13 +1101,11 @@ class _Owner {
   final Map<String, FocusNode> _fieldFocus = {};
   Set<String> _fieldFocusUsed = {};
 
-  /// The fields the keyboard can be sent to, in the order they were built:
-  /// the order `nextFocus` walks.
-  final List<FocusNode> _focusOrder = [];
+  _FocusGroup _focusGroup = _FocusGroup();
+  List<_FieldStop> _focusOrder = const [];
 
-  /// The field whose submit is being handled right now. The platform does
-  /// not say which field has the keyboard unless the app asked to be told,
-  /// but "next" is nearly always said from a field's own `onSubmitted`.
+  /// A submit callback moves from its own field, even when the platform
+  /// has already reported focus on the next one.
   FocusNode? _submitting;
 
   /// The node of the field being built at this place: [given], or one kept
@@ -1124,16 +1123,15 @@ class _Owner {
   bool _moveFocus(int step) {
     if (_focusOrder.isEmpty) return false;
     final from = _submitting ?? FocusManager.instance._primary;
-    final at = from == null ? -1 : _focusOrder.indexOf(from);
-    final FocusNode to;
-    if (at < 0) {
-      to = step > 0 ? _focusOrder.first : _focusOrder.last;
-    } else {
-      to = _focusOrder[(at + step) % _focusOrder.length];
-      if (identical(to, from)) return false;
+    final at = _focusOrder.indexWhere((field) => field.node == from);
+    final start = at < 0 && step < 0 ? _focusOrder.length : at;
+    for (var i = 1; i <= _focusOrder.length; i++) {
+      final field = _focusOrder[(start + step * i) % _focusOrder.length];
+      if (field.skip || field.node == from) continue;
+      field.node.requestFocus();
+      return true;
     }
-    to.requestFocus();
-    return true;
+    return false;
   }
 
   ScrollController _scrollPosition() {
@@ -1218,6 +1216,10 @@ class _Owner {
     while (_overlays.isNotEmpty) {
       _overlays.removeLast().complete(null);
     }
+    for (final node in _fieldFocus.values) {
+      node.dispose();
+    }
+    _fieldFocus.clear();
     _dragging.clear();
     _dragData.clear();
     _dropped.clear();
@@ -1504,7 +1506,7 @@ class _Owner {
     _fieldFocusUsed = {};
     _animationsUsed = {};
     _followedUsed = {};
-    _focusOrder.clear();
+    _focusGroup = _FocusGroup();
     _atPath.clear();
     _slots.clear();
     _scope = null;
@@ -1527,9 +1529,12 @@ class _Owner {
     _outerDirection = null;
     _appDirection = null;
     _applicationTitle = null;
-    final root = this.root._render(this);
+    var root = this.root._render(this);
+    root = _resolveFocus(root);
     final overlays = <WidgetNode>[];
     for (final entry in List.of(_overlays)) {
+      // A modal starts a fresh traversal scope, even if it has no fields.
+      _focusGroup = _FocusGroup();
       _buildingOverlay = entry;
       // A dialog is built where it was asked for: under the theme, the media
       // query and whatever else the screen that opened it could see.
@@ -1546,7 +1551,7 @@ class _Owner {
           unboundedHeight: entry.side == null,
         ),
       );
-      overlays.add(entry.wrap(this, node));
+      overlays.add(entry.wrap(this, _resolveFocus(node, modal: true)));
       _scope = null;
       _buildingOverlay = null;
     }
@@ -1601,7 +1606,11 @@ class _Owner {
       controller.dispose();
       return true;
     });
-    _fieldFocus.removeWhere((place, _) => !_fieldFocusUsed.contains(place));
+    _fieldFocus.removeWhere((place, node) {
+      if (_fieldFocusUsed.contains(place)) return false;
+      node.dispose();
+      return true;
+    });
     _followed.removeWhere((place, _) => !_followedUsed.contains(place));
     _animations.removeWhere((place, run) {
       if (_animationsUsed.contains(place)) return false;

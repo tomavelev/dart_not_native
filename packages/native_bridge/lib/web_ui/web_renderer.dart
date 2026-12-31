@@ -2602,6 +2602,15 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
       ..appendChild(scrim)
       ..appendChild(surface);
 
+    surface.addEventListener(
+      'keydown',
+      ((web.KeyboardEvent e) {
+        if (e.key != 'Tab' || e.defaultPrevented || e.isComposing ||
+            e.altKey || e.ctrlKey || e.metaKey) return;
+        e.preventDefault();
+        _tabInModal(surface, e.shiftKey);
+      }).toJS,
+    );
     final eventId = p['dismissEventId'];
     if (p['dismissible'] != false && eventId is String) {
       scrim.addEventListener(
@@ -2629,6 +2638,28 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     }
     _pendingFocus = surface;
     return modal;
+  }
+
+  /// Keep Tab inside the top surface, including actions after the fields.
+  /// Read the live DOM so a patch can disable or reorder a field in place.
+  void _tabInModal(web.Element surface, bool backward) {
+    final candidates = surface.querySelectorAll(
+      'button, input, textarea, select, a[href], [tabindex]',
+    );
+    final fields = <web.HTMLElement>[];
+    final controls = <web.HTMLElement>[];
+    for (var i = 0; i < candidates.length; i++) {
+      final item = candidates.item(i)! as web.HTMLElement;
+      if (item.tabIndex < 0 || item.matches(':disabled') ||
+          item.getClientRects().length == 0) continue;
+      (item.tabIndex > 0 ? fields : controls).add(item);
+    }
+    fields.sort((a, b) => a.tabIndex.compareTo(b.tabIndex));
+    final stops = [...fields, ...controls];
+    if (stops.isEmpty) return;
+    final at = stops.indexWhere((item) => item == web.document.activeElement);
+    final start = at < 0 && backward ? 0 : at;
+    stops[(start + (backward ? -1 : 1)) % stops.length].focus();
   }
 
   /// A sheet with a side: a drawer, the height of the screen, sliding in
@@ -3250,19 +3281,47 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
       input.addEventListener(
         'keydown',
         ((web.KeyboardEvent e) {
-          if (e.key != 'Enter' || multiline || composing || e.isComposing) return;
+          if (composing || e.isComposing) return;
+          if (e.key == 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+            if (input.closest('[aria-modal="true"]') == null &&
+                _focusLinkedField(input, e.shiftKey)) {
+              e.preventDefault();
+            }
+            return;
+          }
+          if (e.key != 'Enter' || multiline) return;
           // The field survives patches, including changes to the return key.
           final action = input.getAttribute('enterkeyhint');
           emit('submit');
           if (action == 'next' || action == 'previous') {
             e.preventDefault();
-            _focusAdjacentField(input, action == 'next' ? 1 : -1);
+            if (input.hasAttribute('data-focus-next')) {
+              _focusLinkedField(input, action == 'previous');
+            } else {
+              _focusAdjacentField(input, action == 'next' ? 1 : -1);
+            }
           }
         }).toJS,
       );
     }
     _applyTextFieldProps(parts, p, initial: true);
     return parts.root;
+  }
+
+  bool _focusLinkedField(web.Element input, bool backward) {
+    final id = input.getAttribute(
+      backward ? 'data-focus-previous' : 'data-focus-next',
+    );
+    if (id == null || id.isEmpty) return false;
+    // Keys need not be CSS identifiers and another host can reuse them.
+    final inputs = rootElement.querySelectorAll('[data-part="input"]');
+    for (var i = 0; i < inputs.length; i++) {
+      final target = inputs.item(i)! as web.HTMLElement;
+      if (target.id != 'dnn-input-$id') continue;
+      target.focus();
+      return true;
+    }
+    return false;
   }
 
   /// Skip disabled fields in document order, without wrapping at either end.
@@ -3831,6 +3890,14 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
       (parts.label as web.HTMLLabelElement).htmlFor = inputId;
       parts.error.id = 'dnn-error-$fieldId';
     }
+
+    _attr(parts.input, 'data-focus-next', p['focusNext'] as String?);
+    _attr(parts.input, 'data-focus-previous', p['focusPrevious'] as String?);
+    _attr(
+      parts.input,
+      'tabindex',
+      p['focusSkip'] == true ? '-1' : p['focusIndex']?.toString(),
+    );
 
     final labelText = _optStr(p['label']);
     parts.label.textContent = labelText ?? '';

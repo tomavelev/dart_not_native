@@ -129,9 +129,69 @@ TextField(
 )
 ```
 
-`TextInputAction.next` moves to the next field in the tree's reading order; the
-last field has nowhere to go and closes the keyboard instead, and a multi-line
-field keeps its newline key whatever this says.
+By default, `TextInputAction.next` and `TextInputAction.previous` follow the
+fields in reading order. iOS uses Done for Previous. A multi-line field
+keeps its newline key.
+
+### Choosing a field order
+
+Use `FocusTraversalGroup` and `FocusTraversalOrder` from
+`package:dart_not_native/widgets.dart` when the logical sequence differs
+from the layout. Here the email field is drawn second and visited first.
+
+```dart
+FocusTraversalGroup(
+  policy: const OrderedTraversalPolicy(),
+  child: Column(children: [
+    FocusTraversalOrder(
+      order: const NumericFocusOrder(2),
+      child: TextFormField(
+        decoration: const InputDecoration(labelText: 'Name'),
+        textInputAction: TextInputAction.previous,
+      ),
+    ),
+    FocusTraversalOrder(
+      order: const NumericFocusOrder(1),
+      child: TextFormField(
+        decoration: const InputDecoration(labelText: 'Email'),
+        textInputAction: TextInputAction.next,
+      ),
+    ),
+  ]),
+)
+```
+
+Lower ranks come first. Equal ranks keep their widget order, followed by
+unranked fields in widget order. A nested group occupies one position in
+its parent. Wrap the group in `FocusTraversalOrder` to rank it as a unit.
+Use `WidgetOrderTraversalPolicy` to ignore the ranks inside a group.
+The order is recalculated on rebuild.
+
+Tab and Shift+Tab move between fields without submitting. Next and
+Previous submit once and move to the adjacent editable field.
+`FocusScope.of(context).nextFocus()` and `previousFocus()` use the same
+field order and wrap at either end. A dialog or sheet has its own field
+order. While it is open, traversal stays in the topmost modal.
+
+Disabled and read-only fields, fields with `FocusNode(skipTraversal: true)`
+or `canRequestFocus: false`, and groups with
+`descendantsAreTraversable: false` are skipped. A skipped field can still
+receive an explicit focus request. Ordering applies to mounted text fields,
+including `TextFormField`. Other controls such as buttons keep their host's
+keyboard behavior.
+
+To try the shared test form, run the following from the repository root
+on Android or iOS.
+
+```sh
+flutter run -t packages/native_bridge/test/support/ordered_form.dart
+```
+
+Start in First. Tab should visit Middle and then Last. Shift+Tab returns to
+Middle. Next from First and Previous from Last should each submit once
+and focus Middle. Choose **Change order** and start from First again.
+Last now ties with Middle and wins by widget order, so the sequence is
+First, Last, Middle.
 
 ### Asking for the keyboard from the app
 

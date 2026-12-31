@@ -1271,8 +1271,8 @@ class NativeUIRenderer(
      * Reports hardware key presses - a keyboard, a d-pad, a game controller.
      *
      * The window's callback is the one place every key passes before the view
-     * tree decides who gets it, so this wraps it: each key is reported and then
-     * handed on untouched, to do whatever it did before. System keys - back,
+     * tree decides who gets it. Only Tab in an ordered form is handled here.
+     * Other keys pass through to the platform. System keys - back,
      * volume - are left out; back has its own channel (see the plugin).
      */
     private fun watchKeys() {
@@ -1281,7 +1281,12 @@ class NativeUIRenderer(
         watchingKeys = true
         val wrapper = object : Window.Callback by original {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-                if (watchingKeys) reportKey(event)
+                if (watchingKeys) {
+                    reportKey(event)
+                    if (event.keyCode == KeyEvent.KEYCODE_TAB && event.action == KeyEvent.ACTION_DOWN &&
+                        !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed &&
+                        traverseFields(event.isShiftPressed)) return true
+                }
                 return original.dispatchKeyEvent(event)
             }
 
@@ -2564,7 +2569,15 @@ class NativeUIRenderer(
         // here as well as at build time, or the second failed submit (nothing
         // else about the field changed) would be ignored.
         val eventId = newNode["eventId"] as? String
-        if (eventId != null) applyFocusRequest(field, eventId, newNode)
+        if (eventId != null) {
+            applyFocusRequest(field, eventId, newNode)
+            if (oldNode["focusNext"] != newNode["focusNext"] ||
+                oldNode["focusPrevious"] != newNode["focusPrevious"] ||
+                oldNode["focusIndex"] != newNode["focusIndex"] ||
+                oldNode["focusSkip"] != newNode["focusSkip"]) {
+                bindTraversal(field, eventId, newNode)
+            }
+        }
         return true
     }
 
@@ -4645,15 +4658,57 @@ class NativeUIRenderer(
                 val suffix = if (hasFocus) "focus" else "blur"
                 sendEvent("${eventId}_$suffix", mapOf("value" to field.text.toString()))
             }
-            field.setOnEditorActionListener { _, actionId, _ ->
-                sendEvent("${eventId}_submit", mapOf("value" to field.text.toString()))
-                // Let Android perform focus traversal and dismiss Done.
-                actionId != EditorInfo.IME_ACTION_NEXT &&
-                    actionId != EditorInfo.IME_ACTION_PREVIOUS &&
-                    actionId != EditorInfo.IME_ACTION_DONE
-            }
+            bindTraversal(field, eventId, node)
         }
         return field
+    }
+
+    private val fieldOrder = java.util.WeakHashMap<View, Int>()
+
+    /** Include buttons after the ordered fields so Tab can leave the form.
+     * Use only mounted candidates, excluding layers below the top modal. */
+    private fun traverseFields(backward: Boolean): Boolean {
+        val root = rootContainer ?: return false
+        if (fieldOrder.isEmpty()) return false
+        val current = root.findFocus()
+        val views = ArrayList<View>()
+        root.addFocusables(views, View.FOCUS_FORWARD, View.FOCUSABLES_ALL)
+        if (views.none { fieldOrder.containsKey(it) }) return false
+        views.removeAll { (fieldOrder[it] ?: 0) < 0 && it !== current }
+        views.sortBy { kotlin.math.abs(fieldOrder[it] ?: Int.MAX_VALUE) }
+        if (views.isEmpty()) return true
+        val at = views.indexOf(current)
+        val start = if (at < 0 && backward) 0 else at
+        val step = if (backward) -1 else 1
+        for (i in 1..views.size) {
+            val target = views[(start + step * i + views.size) % views.size]
+            if (target !== current && target.requestFocus()) return true
+        }
+        return true
+    }
+
+    /** Return keys submit once and follow only editable fields. */
+    private fun bindTraversal(field: EditText, eventId: String, node: Map<*, *>) {
+        val next = node["focusNext"] as? String
+        val previous = node["focusPrevious"] as? String
+        val index = (node["focusIndex"] as? Number)?.toInt()
+        if (index == null) fieldOrder.remove(field)
+        else fieldOrder[field] = if (node["focusSkip"] == true) -index else index
+        fun move(target: String?): Boolean {
+            if (target == null) return false
+            val root = rootContainer ?: return false
+            if (target.isNotEmpty()) findEditTextByTag(root, target)?.requestFocus()
+            return true
+        }
+        field.setOnEditorActionListener { _, actionId, _ ->
+            sendEvent("${eventId}_submit", mapOf("value" to field.text.toString()))
+            when (actionId) {
+                EditorInfo.IME_ACTION_NEXT -> move(next)
+                EditorInfo.IME_ACTION_PREVIOUS -> move(previous)
+                EditorInfo.IME_ACTION_DONE -> false
+                else -> true
+            }
+        }
     }
 
     /** The caret in the colour the node says (`cursorColor`), where the platform lets it be tinted. */
@@ -5771,6 +5826,8 @@ class NativeUIRenderer(
         for ((index, child) in children.withIndex()) {
             val view = renderWidget(child) ?: continue
             if (index < topModal) {
+                view.isFocusable = false
+                if (view is ViewGroup) view.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
                 view.importantForAccessibility =
                     View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             }

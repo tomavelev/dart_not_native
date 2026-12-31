@@ -2140,6 +2140,7 @@ class NativeUIRenderer {
       applyFocusRequest(field, eventId: eventId, node: newNode)
     }
     bindings[field.hash] = newNode
+    bindTraversal(field, newNode)
     return true
   }
 
@@ -4289,6 +4290,7 @@ class NativeUIRenderer {
       field.accessibilityIdentifier = eventId
       bindings[field.hash] = node
       applyFocusRequest(field, eventId: eventId, node: node)
+      bindTraversal(field, node)
       field.delegate = textFieldDelegate
       field.addTarget(self, action: #selector(textChanged(_:)), for: .editingChanged)
       field.addTarget(self, action: #selector(editingBegan(_:)), for: .editingDidBegin)
@@ -5361,8 +5363,14 @@ class NativeUIRenderer {
    */
   private func renderOverlay(_ node: [String: Any]) -> UIView {
     let container = UIView()
-    for child in childNodes(node) {
+    let children = childNodes(node)
+    let top = children.lastIndex { node in
+      let type = node["type"] as? String
+      return type == "Dialog" || type == "BottomSheet"
+    }
+    for (index, child) in children.enumerated() {
       guard let view = renderWidget(child) else { continue }
+      if let top, index < top { view.accessibilityElementsHidden = true }
       pin(view, to: container)
     }
     return container
@@ -7286,27 +7294,41 @@ class NativeUIRenderer {
     sendFieldEvent(sender, suffix: "submit")
   }
 
-  /**
-   Moves to a neighboring field in the rendered tree.
+  private func bindTraversal(_ field: UITextField, _ node: [String: Any]) {
+    guard let editor = field as? DnnTextField else { return }
+    guard node["focusNext"] != nil else {
+      editor.onTab = nil
+      return
+    }
+    editor.onTab = { [weak self, weak editor] step in
+      guard let editor else { return }
+      self?.focusAdjacentField(editor, step: step, submit: false)
+    }
+  }
 
-   UIKit has no focus traversal to lean on - `nextFocusedView` is for hardware
-   keyboards and focus engines, not for a return key - so the order comes from
-   the view hierarchy itself, walked depth first. That is the order the fields
-   were declared in, which is what an app means by "next" without having to
-   name the field. A disabled field is stepped over, and the last field has
-   nowhere to go, where the keyboard closing is the right thing anyway.
-   */
+  /// Explicit links stay within the form. Low-level nodes without links
+  /// continue to use the native view hierarchy for return-key traversal.
   @discardableResult
-  private func focusAdjacentField(_ field: UITextField, step: Int) -> Bool {
+  private func focusAdjacentField(_ field: UITextField, step: Int, submit: Bool = true) -> Bool {
     guard let container = rootContainer else { return false }
     var fields: [UITextField] = []
     collectTextFields(container, into: &fields)
+    if let target = bindings[field.hash]?[step > 0 ? "focusNext" : "focusPrevious"] as? String {
+      guard !target.isEmpty else {
+        if !submit { field.resignFirstResponder() }
+        return false
+      }
+      let candidate = fields.first { bindings[$0.hash]?["eventId"] as? String == target && $0.isEnabled }
+      candidate?.becomeFirstResponder()
+      if submit { sendFieldEvent(field, suffix: "submit") }
+      return true
+    }
     guard let index = fields.firstIndex(of: field) else { return false }
     var i = index + step
     while fields.indices.contains(i) {
       let candidate = fields[i]
       if candidate.isEnabled && candidate.becomeFirstResponder() {
-        sendFieldEvent(field, suffix: "submit")
+        if submit { sendFieldEvent(field, suffix: "submit") }
         return true
       }
       i += step
@@ -8305,6 +8327,8 @@ private extension UIView {
 
   /// The text field carrying [identifier] in this subtree, if any.
   func textField(withIdentifier identifier: String) -> UITextField? {
+    // Never restore editing to the page underneath a newly opened modal.
+    if accessibilityElementsHidden { return nil }
     if let field = self as? UITextField, field.accessibilityIdentifier == identifier {
       return field
     }
