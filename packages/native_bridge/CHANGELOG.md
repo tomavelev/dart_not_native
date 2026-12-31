@@ -6,6 +6,8 @@ root has the checklist and the tagging convention.
 
 ## Unreleased
 
+- Added support for Android hosts using AGP 9 with built-in Kotlin.
+  The plugin now requires Flutter 3.44 and Dart 3.12 or later.
 - Added `SegmentedButton`, `RadioGroup`, fractional box sizing, painted
   accessibility regions, slider value descriptions and chip checkmark colors.
 - Added a state build hook for dependency tracking in the Riverpod companion.
