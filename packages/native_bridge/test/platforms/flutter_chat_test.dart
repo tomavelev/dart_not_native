@@ -47,6 +47,59 @@ void main() {
     expect(find.text('message 1'), findsOneWidget);
   });
 
+  for (final fixed in [false, true]) {
+    testWidgets(
+      'a chat growing as a dialog closes keeps earlier rows (fixed: $fixed)',
+      (tester) async {
+        var count = 1;
+        await mount(
+          tester,
+          d.MaterialApp(
+            home: d.StatefulBuilder(
+              builder: (context, update) => d.Column(
+                children: [
+                  d.Expanded(
+                    child: d.ListView.builder(
+                      reverse: true,
+                      itemExtent: fixed ? 40 : null,
+                      itemCount: count,
+                      itemBuilder: (_, i) => d.SizedBox(
+                        height: 40,
+                        child: d.Text('message ${count - i}'),
+                      ),
+                    ),
+                  ),
+                  d.TextButton(
+                    onPressed: () async {
+                      await d.showDialog<void>(
+                        context: context,
+                        builder: (context) => d.Dialog(
+                          child: d.TextButton(
+                            onPressed: () => d.Navigator.of(context).pop(),
+                            child: const d.Text('Confirm'),
+                          ),
+                        ),
+                      );
+                      update(() => count++);
+                    },
+                    child: const d.Text('Send'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        expect(find.text('message 1'), findsOneWidget);
+        await tester.tap(find.text('Send'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Confirm'));
+        await tester.pumpAndSettle();
+        expect(find.text('message 2'), findsOneWidget);
+        expect(find.text('message 1'), findsOneWidget);
+      },
+    );
+  }
+
   testWidgets('pinching a viewer scales its child', (tester) async {
     final bytes = base64Decode(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
