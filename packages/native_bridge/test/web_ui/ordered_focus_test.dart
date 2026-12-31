@@ -64,7 +64,7 @@ void main() {
     },
   );
 
-  test('modal Tab order includes actions and cannot reach the page', () async {
+  test('Tab and Next stay in the dialog with reused field keys', () async {
     final root = mountRoot();
     addTearDown(() => root.remove());
     late d.BuildContext page;
@@ -73,7 +73,8 @@ void main() {
         home: d.Builder(
           builder: (context) {
             page = context;
-            return const d.TextField(key: d.ValueKey('page'));
+            // The dialog may reuse a key already on the page behind it.
+            return const d.TextField(key: d.ValueKey('last'));
           },
         ),
       ),
@@ -87,6 +88,10 @@ void main() {
     final last = surface.querySelector('input')!;
     final close = surface.querySelector('button')! as web.HTMLElement;
     await key('Tab');
+    expect(web.document.activeElement, first);
+    await key('Enter');
+    expect(web.document.activeElement, last);
+    await key('Tab', reverse: true);
     expect(web.document.activeElement, first);
     await key('Tab');
     expect(web.document.activeElement, last);

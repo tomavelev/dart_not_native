@@ -75,7 +75,7 @@ void main() {
         home: d.Builder(
           builder: (context) {
             page = context;
-            return const d.TextField(key: d.ValueKey('page'));
+            return const d.TextField(key: d.ValueKey('last'));
           },
         ),
       ),
@@ -89,7 +89,13 @@ void main() {
     FocusNode node(int index) =>
         tester.widget<TextField>(fields.at(index)).focusNode!;
     final action = Focus.of(tester.element(find.text('Close')));
-    for (final stop in [node(2), node(1), action, node(2)]) {
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(node(2).hasFocus, isTrue);
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pumpAndSettle();
+    expect(node(1).hasFocus, isTrue);
+    for (final stop in [action, node(2), node(1)]) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
       expect(node(0).hasFocus, isFalse);

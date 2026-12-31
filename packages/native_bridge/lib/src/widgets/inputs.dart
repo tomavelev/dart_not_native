@@ -871,7 +871,11 @@ class TextField extends Widget {
       };
     }
     final id = _idOf(key);
-    final eventId = bindings.allocate(key: id);
+    // A modal can reuse a local key from the page or another modal.
+    // Keep callbacks and traversal links distinct across those layers.
+    final fieldId = bindings.allocate(key: id);
+    final overlay = owner._buildingOverlay;
+    final eventId = overlay == null ? fieldId : '${overlay.id}:$fieldId';
     if (owner._hidden == 0) {
       final group = owner._focusGroup;
       if (focusNode.skipTraversal || !focusNode.canRequestFocus) {

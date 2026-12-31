@@ -90,7 +90,10 @@ Future<void> showOrderedDialog(BuildContext page) async {
         ),
         const FocusTraversalOrder(
           order: NumericFocusOrder(1),
-          child: TextField(key: ValueKey('first')),
+          child: TextField(
+            key: ValueKey('first'),
+            textInputAction: TextInputAction.next,
+          ),
         ),
         TextButton(
           onPressed: () => Navigator.pop(page),
