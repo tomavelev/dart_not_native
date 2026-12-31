@@ -617,6 +617,34 @@ class FlutterUIRenderer
           rows: children,
         );
       case 'Overlay':
+        // A standalone menu host can be as small as an AppBar action.
+        // Keep the trigger in its slot and let Flutter lay out the popup
+        // in the enclosing overlay, outside the trigger's constraints.
+        if (children.length == 2 &&
+            children.first.props['popupMenuButton'] == true &&
+            children.last.type == 'Dialog' &&
+            Overlay.maybeOf(context) != null) {
+          final menu = children.last;
+          return _HostedPopup(
+            barrier: _scrim(menu.props),
+            panel: _modalSurface(
+              menu.props,
+              Material(
+                color: Theme.of(context).colorScheme.surface,
+                elevation: 8,
+                borderRadius: BorderRadius.circular(4),
+                clipBehavior: Clip.antiAlias,
+                child: _modalContent(
+                  menu.props,
+                  menu.children ?? const [],
+                  context,
+                  titleGap: 16,
+                ),
+              ),
+            ),
+            child: buildNode(children.first, context),
+          );
+        }
         // Later children on top, each given the whole area rather than
         // scrolling with the screen underneath.
         return Stack(fit: StackFit.expand, children: build(children));
@@ -2514,7 +2542,13 @@ class FlutterUIRenderer
     }
     if (p['ignorePointer'] == true) box = IgnorePointer(child: box);
     final tooltip = _optString(p['tooltip']);
-    if (tooltip != null) box = Tooltip(message: tooltip, child: box);
+    if (tooltip != null) {
+      box = Tooltip(
+        message: tooltip,
+        excludeFromSemantics: tooltip == semanticLabel,
+        child: box,
+      );
+    }
     final focusEventId = _optString(p['focusEventId']);
     if (focusEventId != null) {
       box = _NodeFocus(
@@ -4908,6 +4942,99 @@ class _RenderHostViewport extends RenderProxyBox {
       if (attached) onLayout(_media, constraints);
     });
   }
+}
+
+/// The bridge owns menu selection and dismissal. The portal only positions
+/// its content, so Back and outside taps still use the same event bindings.
+class _HostedPopup extends StatefulWidget {
+  const _HostedPopup({
+    required this.barrier,
+    required this.panel,
+    required this.child,
+  });
+
+  final Widget barrier;
+  final Widget panel;
+  final Widget child;
+
+  @override
+  State<_HostedPopup> createState() => _HostedPopupState();
+}
+
+class _HostedPopupState extends State<_HostedPopup> {
+  final _controller = OverlayPortalController()..show();
+
+  @override
+  Widget build(BuildContext context) => OverlayPortal.overlayChildLayoutBuilder(
+    controller: _controller,
+    overlayChildBuilder: (context, info) {
+      final anchor = MatrixUtils.transformRect(
+        info.childPaintTransform,
+        Offset.zero & info.childSize,
+      );
+      // The trigger's Scaffold may already have consumed the keyboard
+      // insets. The popup occupies the overlay, so use its MediaQuery.
+      final overlay = Overlay.of(context).context;
+      final padding = MediaQuery.paddingOf(overlay) +
+          MediaQuery.viewInsetsOf(overlay);
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          widget.barrier,
+          Padding(
+            padding: padding,
+            child: CustomSingleChildLayout(
+              delegate: _PopupLayout(
+                anchor.shift(-Offset(padding.left, padding.top)),
+              ),
+              child: widget.panel,
+            ),
+          ),
+        ],
+      );
+    },
+    child: widget.child,
+  );
+}
+
+class _PopupLayout extends SingleChildLayoutDelegate {
+  const _PopupLayout(this.anchor);
+
+  final Rect anchor;
+  static const _margin = 8.0;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      BoxConstraints(
+        maxWidth: (constraints.maxWidth - 2 * _margin).clamp(0.0, 280.0),
+        maxHeight: math.max(0, constraints.maxHeight - 2 * _margin),
+      );
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final x = anchor.center.dx > size.width / 2
+        ? anchor.right - childSize.width
+        : anchor.left;
+    final below = size.height - anchor.bottom;
+    final above = anchor.top;
+    final y = below >= childSize.height + _margin || below >= above
+        ? anchor.bottom
+        : anchor.top - childSize.height;
+    // A tall menu may have to overlap its trigger to stay on screen.
+    return Offset(
+      x.clamp(
+        _margin,
+        math.max(_margin, size.width - childSize.width - _margin),
+      ),
+      y.clamp(
+        _margin,
+        math.max(_margin, size.height - childSize.height - _margin),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_PopupLayout oldDelegate) => oldDelegate.anchor != anchor;
 }
 
 /// A row that slides [child] left to reveal trailing action buttons: a partial
