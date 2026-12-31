@@ -80,7 +80,11 @@ void main() {
     await renderer.render(
       UIBuilder.column(
         children: [
-          UIBuilder.textField(hint: 'Only', eventId: 'only', textInputAction: 'next'),
+          UIBuilder.textField(
+            hint: 'Only',
+            eventId: 'only',
+            textInputAction: 'next',
+          ),
         ],
       ),
     );
@@ -120,7 +124,10 @@ void main() {
 
   test('the submit event still fires, so an app hears it either way', () async {
     final submitted = <String>[];
-    renderer.onEvent('first_submit', (data) => submitted.add('${data['value']}'));
+    renderer.onEvent(
+      'first_submit',
+      (data) => submitted.add('${data['value']}'),
+    );
     await renderer.render(
       UIBuilder.column(
         children: [
@@ -138,4 +145,51 @@ void main() {
 
     expect(submitted, hasLength(1));
   });
+
+  test(
+    'Previous skips disabled inputs and action patches take effect',
+    () async {
+      Future<void> draw(String action) async {
+        await renderer.render(
+          UIBuilder.column(
+            children: [
+              UIBuilder.textField(hint: 'One', eventId: 'one'),
+              UIBuilder.textField(hint: 'Off', eventId: 'off', enabled: false),
+              UIBuilder.textField(
+                hint: 'Last',
+                eventId: 'last',
+                textInputAction: action,
+              ),
+            ],
+          ),
+        );
+      }
+
+      var submits = 0;
+      renderer.onEvent('last_submit', (_) => submits++);
+      await draw('previous');
+      final last = inputs().last as web.HTMLElement;
+      last.focus();
+      expect(last.getAttribute('enterkeyhint'), 'previous');
+      pressEnter(last);
+      expect(web.document.activeElement, inputs().first);
+      for (final action in ['search', 'send', 'go', 'done']) {
+        await draw(action);
+        expect(inputs().last, last);
+        expect(last.getAttribute('enterkeyhint'), action);
+        last.focus();
+        pressEnter(last);
+        expect(web.document.activeElement, last);
+      }
+      await draw('unspecified');
+      expect(last.hasAttribute('enterkeyhint'), isFalse);
+      last.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'Enter', isComposing: true),
+        ),
+      );
+      expect(submits, 5);
+    },
+  );
 }

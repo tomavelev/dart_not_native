@@ -52,6 +52,9 @@ class EventBindings {
 
   int _build = 0;
 
+  /// Number of the tree being built, in the same sequence as [eventBuild].
+  int get buildNumber => _build;
+
   static final Expando<int> _buildOf = Expando<int>('dart_not_native build');
 
   /// The build an event being delivered right now was raised against, set by

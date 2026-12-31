@@ -68,6 +68,11 @@ class ScrollController extends ChangeNotifier {
 
   double _offset;
   int _version = 0;
+
+  // First build carrying the latest move. A late report can outlive the
+  // binding history and reach the newest callback instead of its own.
+  int _reportFromBuild = 0;
+  int _sentVersion = -1;
   _Owner? _owner;
   int _attachedPass = -1;
   double? _contentExtent;
@@ -168,6 +173,7 @@ class ScrollController extends ChangeNotifier {
   }
 
   void _attach(_Owner owner, {double? contentExtent, required double viewport}) {
+    if (_owner != owner) _sentVersion = -1;
     _owner = owner;
     _attachedPass = owner._pass;
     _contentExtent = contentExtent;
@@ -675,10 +681,22 @@ void Function(double, double?, double?) _reporting(
   Axis axis,
 ) {
   final listeners = _listenersAbove(owner._scope);
-  if (listeners.isEmpty) return position._report;
+  final version = position._version;
+  if (position._sentVersion != version) {
+    position._sentVersion = version;
+    position._reportFromBuild = EventBindings.required.buildNumber;
+  }
   return (offset, maxExtent, viewport) {
+    // Reject a previous fling before it changes the offset, metrics or
+    // notifications. Same-version rebuilds can still report a clamped move.
+    final build = EventBindings.eventBuild;
+    if (position._owner != owner || version != position._version ||
+        (build != null && build < position._reportFromBuild)) {
+      return;
+    }
     final before = position._offset;
     position._report(offset, maxExtent, viewport);
+    if (listeners.isEmpty || version != position._version) return;
     final delta = position._offset - before;
     if (delta == 0) return;
     ScrollMetrics metrics() => ScrollMetrics(

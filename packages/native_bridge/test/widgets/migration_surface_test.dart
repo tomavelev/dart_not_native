@@ -578,8 +578,7 @@ void main() {
 
   group('widgets that only have to be there', () {
     // A Hero is a box with its tag now - see `hero_test.dart`.
-    test('MouseRegion draws its child as it is', () {
-      final plain = _mount(const MaterialApp(home: Scaffold(body: Text('x'))));
+    test('MouseRegion carries the cursor and keeps the original child', () {
       final wrapped = _mount(
         const MaterialApp(
           home: Scaffold(
@@ -590,7 +589,9 @@ void main() {
           ),
         ),
       );
-      expect(wrapped.tree!.toJson(), plain.tree!.toJson());
+      final region = findNode(wrapped.tree!, (n) => n.props['mouseCursor'] == 'pointer');
+      expect(region!.type, 'Box');
+      expect(region.children!.single.type, 'Text');
     });
 
     test('FadeTransition shows its child at the animation\'s value', () {

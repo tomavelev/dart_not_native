@@ -3247,16 +3247,17 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
       );
       input.addEventListener('focus', ((web.Event _) => emit('focus')).toJS);
       input.addEventListener('blur', ((web.Event _) => emit('blur')).toJS);
-      final advances = p['textInputAction'] == 'next';
-      // Tells a touch keyboard what to put on its return key; desktop browsers
-      // ignore it and Enter does the same thing either way.
-      if (advances) input.setAttribute('enterkeyhint', 'next');
       input.addEventListener(
         'keydown',
         ((web.KeyboardEvent e) {
-          if (e.key != 'Enter' || multiline) return;
+          if (e.key != 'Enter' || multiline || composing || e.isComposing) return;
+          // The field survives patches, including changes to the return key.
+          final action = input.getAttribute('enterkeyhint');
           emit('submit');
-          if (advances) _focusFieldAfter(input);
+          if (action == 'next' || action == 'previous') {
+            e.preventDefault();
+            _focusAdjacentField(input, action == 'next' ? 1 : -1);
+          }
         }).toJS,
       );
     }
@@ -3264,19 +3265,14 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     return parts.root;
   }
 
-  /// Moves focus to the field after [input] in document order.
-  ///
-  /// Document order is the reading order of the rendered tree, which is the
-  /// order the fields were declared in - so "next" means what the app meant by
-  /// it without the app having to say which field that is. Nothing happens at
-  /// the last field, and the keyboard closing is then the right thing anyway.
-  void _focusFieldAfter(web.Element input) {
+  /// Skip disabled fields in document order, without wrapping at either end.
+  void _focusAdjacentField(web.Element input, int step) {
     final fields = rootElement.querySelectorAll(
       'input.dnn-textfield__input, input[data-part="input"], textarea',
     );
-    for (var i = 0; i < fields.length - 1; i++) {
+    for (var i = 0; i < fields.length; i++) {
       if (fields.item(i) != input) continue;
-      for (var next = i + 1; next < fields.length; next++) {
+      for (var next = i + step; next >= 0 && next < fields.length; next += step) {
         final candidate = fields.item(next);
         // The attribute rather than the property, so this reads the same for an
         // input and a textarea without casting one to the other.
@@ -3908,6 +3904,13 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
       maxLength == null ? null : '${maxLength.toInt()}',
     );
     _attr(input, 'autocapitalize', _optStr(p['textCapitalization']));
+    final enterHint = switch (p['textInputAction']) {
+      'go' || 'next' || 'previous' || 'search' || 'send' || 'done' =>
+        p['textInputAction'] as String,
+      'none' || 'unspecified' || null => null,
+      _ => 'done',
+    };
+    _attr(input, 'enterkeyhint', input.tagName == 'TEXTAREA' ? 'enter' : enterHint);
     final hints = p['autofillHints'] as List?;
     final autocomplete = switch (hints?.firstOrNull) {
       'password' => 'current-password',
@@ -4659,6 +4662,8 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     }
     final ignored = p['ignorePointer'] == true;
     put('pointer-events', ignored ? 'none' : null);
+    final cursor = _optStr(p['mouseCursor']);
+    put('cursor', cursor == 'defer' ? null : cursor);
     // `pointer-events` only turns the mouse and the finger away. The keyboard
     // and a screen reader are turned away in [_wire], and told so here.
     // Unavailable either way: nothing reaches it, or the app drew a button
@@ -5594,6 +5599,31 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
   /// nothing to do. Most boxes are only paint and get none at all.
   void _wire(web.Element box, _NodeState state) {
     final p = state.props;
+    if (!state.mouse && (p['mouseEnterEventId'] != null ||
+        p['mouseExitEventId'] != null || p['mouseHoverEventId'] != null)) {
+      state.mouse = true;
+      // Enter and leave do not bubble when moving between descendants.
+      // Read the current bindings on dispatch so patches never stack listeners.
+      void listen(String type, String key) {
+        box.addEventListener(type, ((web.PointerEvent event) {
+          final id = state.props[key];
+          if (id is! String || event.pointerType == 'touch' ||
+              (type == 'pointermove' && event.buttons != 0)) return;
+          handleEvent(id, {
+            ..._local(box, event.placeX, event.placeY),
+            'globalX': event.placeX,
+            'globalY': event.placeY,
+            'dx': event.movementX,
+            'dy': event.movementY,
+            'buttons': event.buttons,
+          });
+        }).toJS);
+      }
+
+      listen('pointerenter', 'mouseEnterEventId');
+      listen('pointerleave', 'mouseExitEventId');
+      listen('pointermove', 'mouseHoverEventId');
+    }
     if (!state.clicks &&
         (p['tapEventId'] is String || p['doubleTapEventId'] is String ||
             _semanticActivation(p) is String)) {
@@ -7139,6 +7169,7 @@ class _NodeState {
 
   /// Which kinds of listener the element already has.
   bool clicks = false;
+  bool mouse = false;
   bool pointers = false;
   bool presses = false;
   bool observed = false;

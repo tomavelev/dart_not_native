@@ -1,5 +1,6 @@
 import 'package:dart_not_native/material.dart' show NativeUIAppHost;
 import 'package:dart_not_native/widgets.dart' as d;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -78,4 +79,55 @@ void main() {
     expect(field.decoration!.errorMaxLines, isNull);
     expect(find.text('Required'), findsOneWidget);
   });
+
+  final mobile = TargetPlatformVariant(<TargetPlatform>{
+    TargetPlatform.android,
+    TargetPlatform.iOS,
+  });
+  testWidgets('keyboard actions use supported keys', (tester) async {
+    for (final action in d.TextInputAction.values) {
+      await showField(
+        tester,
+        d.TextField(
+          textInputAction: action,
+          maxLines: action == d.TextInputAction.newline ? 2 : 1,
+        ),
+      );
+      final field = tester.widget<TextField>(find.byType(TextField));
+      final unsupported = defaultTargetPlatform == TargetPlatform.iOS
+          ? ['none', 'previous']
+          : ['continueAction', 'join', 'route', 'emergencyCall'];
+      final expected = unsupported.contains(action.name) ? 'done' : action.name;
+      expect(field.textInputAction?.name, expected, reason: action.name);
+      await tester.showKeyboard(find.byType(TextField));
+    }
+  }, variant: mobile);
+
+  testWidgets('Previous submits once and returns to the preceding field', (
+    tester,
+  ) async {
+    final submissions = <String>[];
+    await showField(
+      tester,
+      d.Column(
+        children: [
+          const d.TextField(),
+          d.TextFormField(
+            textInputAction: d.TextInputAction.previous,
+            onFieldSubmitted: submissions.add,
+          ),
+        ],
+      ),
+    );
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.last, 'reverse');
+    final action = defaultTargetPlatform == TargetPlatform.iOS
+        ? TextInputAction.done
+        : TextInputAction.previous;
+    expect(tester.widget<TextField>(fields.last).textInputAction, action);
+    await tester.testTextInput.receiveAction(action);
+    await tester.pumpAndSettle();
+    expect(submissions, ['reverse']);
+    expect(tester.widget<TextField>(fields.first).focusNode!.hasFocus, isTrue);
+  }, variant: mobile);
 }

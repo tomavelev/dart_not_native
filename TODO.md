@@ -1333,21 +1333,19 @@ affordance, not a production error screen.
   a *scrolled* modal sheet, which nothing exercises yet; and the margin above
   the keyboard is a fixed 12, not the field's own helper text, so a tall field's
   helper line can still sit under the keyboard.
-- **The return key advances through a form (2026-09-19).** A `TextField` takes
-  a `textInputAction`: `done` closes the keyboard, `next` moves to the field
-  after it. What "next" means is the reading order of the tree, so an app never
-  names the field - and the last field has nowhere to go, where closing the
-  keyboard is the right thing anyway. A disabled field is stepped over, and a
-  multi-line field keeps its newline key whatever the action says.
+- **Keyboard actions and form traversal.** `TextField` and `TextFormField`
+  carry every `TextInputAction` by name. Single-line inputs default to Done.
+  Go, Search and Send request the corresponding key. Next and Previous
+  submit the current value and move focus in reading order. iOS has no
+  Previous key, so Done carries the backward action. Android falls back to
+  Done for the iOS-only Continue, Join, Route and Emergency Call keys.
 
-  Each platform wants it asked for differently: iOS sets `returnKeyType` and
-  moves the first responder itself, since UIKit has no traversal to lean on
-  (`nextFocusedView` is for focus engines, not a return key); Android sets
-  `IME_ACTION_NEXT` and hands the action back to the platform, whose own
-  traversal is already the reading order; web sets `enterkeyhint` and focuses
-  the next input in document order; Flutter sets `TextInputAction.next` and
-  calls `nextFocus()`. The submit event still fires everywhere, so an app that
-  listens for it hears the same thing either way.
+  On the web, `enterkeyhint` follows a field's current action, including
+  changes while focused. Enter during IME composition does not submit.
+  Textareas and native Android multiline inputs keep their newline key.
+  Flutter tests cover each action on both mobile platform settings and
+  backward traversal. Chrome tests cover changing hints, skipping disabled
+  fields and composition. The additional keys still need a device check.
 
   Verified on an Android emulator and an iOS simulator with the text-input
   showcase, whose first two fields now ask to advance: the keyboard's return key
@@ -1360,8 +1358,7 @@ affordance, not a production error screen.
   *before* the resign, so advancing is a plain change of first responder rather
   than a fight with one.
 
-  Left: this is the "next field" behaviour, not general focus traversal - there
-  is still no way to say what follows what.
+  Still open here is custom focus order.
 - **The app can move the caret itself (2026-09-22).** `TextField` takes an
   `autofocus` and a `FocusNode`: the first takes the keyboard when the field
   appears (a search screen, a one-question form), the second asks for it - or
@@ -2182,9 +2179,18 @@ notice.
    above the scroller since 2026-10-13, and one pinned further down sticks at
    the top once scrolled past since 2026-10-14 - under the ones before it,
    as Flutter stacks them, since 2026-10-15). Seen on an iOS simulator, an Android emulator and in
-   Chrome; rows reordered by hand on Android and in Chrome. (`Hero`, `MouseRegion` and
-   `PopupMenuButton` were on this list until 2026-10-04; `MouseRegion` is
-   there in name, the third opens a dialog, and a `Hero` flies since
+   Chrome; rows reordered by hand on Android and in Chrome.
+
+   **MouseRegion** follows pointer entry, hover and exit in the Flutter
+   host and web DOM. Callbacks receive window and local coordinates,
+   movement and buttons. Flutter tests cover cursor selection and child
+   taps. Chrome tests cover cursor and listener changes, touch filtering
+   and dragging. Flutter honors `opaque` and `hitTestBehavior`. Browsers
+   use DOM hit testing. Native Android and UIKit views still render only
+   the child without mouse events or cursor changes.
+
+   (`Hero` and `PopupMenuButton` were on this list until 2026-10-04.
+   The menu opens a dialog, and a `Hero` flies since
    2026-10-13 - the arriving page's, stretched from the old one's place to
    its own, on all four renderers, and since 2026-10-15 along Flutter's
    Material arc in a `MaterialApp` and with its shuttle; seen on an iOS
@@ -2586,12 +2592,14 @@ real apps on an Android emulator" has each. What is left:
    Flutter's scaffold does, and lets it down when it goes; seen on an iOS
    simulator, an Android emulator and in Chrome, with a bottom bar and
    without. On the web a fixed snackbar beside a floating button had been
-   placed as a floating one. And after a jump
-   during a fling, the scroll reports the fling raised before the jump
-   reached the renderer arrive after Dart has moved to the jump's offset, so
-   `offset` and listeners read the old positions for up to 100 ms before the
-   jump's own; a report from a build older than the one that carried the
-   jump could be dropped.
+   placed as a floating one.
+
+   ~~A fling could overwrite a later jump.~~ Ordinary and windowed
+   scrollers now ignore reports from before the latest `jumpTo` or
+   `animateTo`. A report from the same move can still correct a clamped
+   offset after another rebuild. Regression tests cover listeners, metrics,
+   notifications and reports older than the retained callback history.
+   The renderer's normal reporting interval is unchanged.
 
 All of the above was an emulator. §6.5 item 8 is the phone.
 

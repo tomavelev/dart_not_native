@@ -303,8 +303,9 @@ abstract final class FocusScope {
 
 /// What the keyboard's return key says and does.
 ///
-/// The Flutter host preserves Go, Next and multiline newlines. Other
-/// explicit actions currently use Done.
+/// The renderer uses the requested key where available. Android has no
+/// Continue, Join, Route or Emergency Call key. iOS has no None or Previous
+/// key, but Previous still moves focus backwards.
 enum TextInputAction {
   none,
   unspecified,
@@ -315,11 +316,10 @@ enum TextInputAction {
   search,
   send,
 
-  /// Moves to the next field in the tree's reading order, so a form is filled
-  /// in without reaching for each field. The last field has nowhere to go and
-  /// closes the keyboard instead, and a multi-line field keeps its newline key
-  /// whatever this says.
+  /// Moves to the next field in the tree's reading order.
   next,
+
+  /// Moves back to the preceding field.
   previous,
   continueAction,
   join,
@@ -681,8 +681,7 @@ class TextField extends Widget {
   final InputDecoration? decoration;
   final TextInputType? keyboardType;
 
-  /// What the keyboard's return key does - see [TextInputAction]. Closes the
-  /// keyboard when left null.
+  /// Defaults to Done for a single line and Newline for multiline input.
   final TextInputAction? textInputAction;
   final TextCapitalization textCapitalization;
 
@@ -962,13 +961,8 @@ class TextField extends Widget {
           'focusRequested': false,
         'maxLines': maxLines ?? math.max(minLines ?? 1, 4),
         if (minLines != null) 'minLines': minLines,
-        'textInputAction': switch (textInputAction) {
-          TextInputAction.go => 'go',
-          TextInputAction.next => 'next',
-          TextInputAction.newline => 'newline',
-          null when maxLines != 1 && !obscureText => 'newline',
-          _ => 'done',
-        },
+        'textInputAction': textInputAction?.name ??
+            (maxLines != 1 && !obscureText ? 'newline' : 'done'),
         if (keyboard != null && keyboard != 'text') 'keyboardType': keyboard,
         if (readOnly) 'readOnly': true,
         if (tap != null) 'tappable': true,

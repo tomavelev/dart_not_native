@@ -2514,7 +2514,7 @@ class NativeUIRenderer(
         // An omitted hint uses platform defaults, explicit null opts out.
         if (oldNode.containsKey("autofillHints") != newNode.containsKey("autofillHints")) return false
         for (key in listOf(
-            "keyboardType", "textCapitalization", "autocorrect", "enableSuggestions",
+            "keyboardType", "textInputAction", "textCapitalization", "autocorrect", "enableSuggestions",
             "readOnly", "tappable", "suffixTappable", "autofillHints",
         )) {
             if (oldNode[key] != newNode[key]) return false
@@ -4591,8 +4591,17 @@ class NativeUIRenderer(
             // What the keyboard's return key says. A multi-line field keeps its
             // newline key: advancing out of it would make it impossible to
             // write a second line.
-            if (node["textInputAction"] == "next" && maxLines <= 1) {
-                imeOptions = EditorInfo.IME_ACTION_NEXT
+            if (maxLines <= 1) {
+                imeOptions = when (node["textInputAction"]) {
+                    "none" -> EditorInfo.IME_ACTION_NONE
+                    "unspecified", null -> EditorInfo.IME_ACTION_UNSPECIFIED
+                    "go" -> EditorInfo.IME_ACTION_GO
+                    "search" -> EditorInfo.IME_ACTION_SEARCH
+                    "send" -> EditorInfo.IME_ACTION_SEND
+                    "next" -> EditorInfo.IME_ACTION_NEXT
+                    "previous" -> EditorInfo.IME_ACTION_PREVIOUS
+                    else -> EditorInfo.IME_ACTION_DONE
+                }
             }
             layoutParams = matchWidth()
         }
@@ -4638,12 +4647,10 @@ class NativeUIRenderer(
             }
             field.setOnEditorActionListener { _, actionId, _ ->
                 sendEvent("${eventId}_submit", mapOf("value" to field.text.toString()))
-                // Returning false hands the action back to the platform, whose
-                // default for IME_ACTION_NEXT is to focus the next field in
-                // traversal order - the reading order of the tree, which is
-                // what the app meant by "next". Anything else is consumed, so
-                // the keyboard closes as it did.
-                actionId != EditorInfo.IME_ACTION_NEXT
+                // Let Android perform focus traversal and dismiss Done.
+                actionId != EditorInfo.IME_ACTION_NEXT &&
+                    actionId != EditorInfo.IME_ACTION_PREVIOUS &&
+                    actionId != EditorInfo.IME_ACTION_DONE
             }
         }
         return field
