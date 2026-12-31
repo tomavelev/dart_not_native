@@ -760,9 +760,8 @@ Future<PopupMenuItem<T>?> _pickFromMenu<T>(
               )
             : entry,
       );
-      if (entry is! CheckedPopupMenuItem<T>) return row;
       return Semantics(
-        checked: entry.checked,
+        checked: entry is CheckedPopupMenuItem<T> ? entry.checked : null,
         enabled: entry.enabled,
         child: row,
       );
