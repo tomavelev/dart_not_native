@@ -877,6 +877,10 @@ class IconButton extends Widget {
   }
 }
 
+class _DefaultFabHeroTag {
+  const _DefaultFabHeroTag();
+}
+
 /// The round button floating over a screen's content.
 ///
 /// It is the platform's own button, which is an icon and, for
@@ -895,7 +899,7 @@ class FloatingActionButton extends Widget {
     required this.onPressed,
     this.mini = false,
     this.shape,
-    this.heroTag,
+    this.heroTag = const _DefaultFabHeroTag(),
   }) : _icon = null,
        _label = null;
 
@@ -908,7 +912,7 @@ class FloatingActionButton extends Widget {
     this.elevation,
     required this.onPressed,
     this.shape,
-    this.heroTag,
+    this.heroTag = const _DefaultFabHeroTag(),
   }) : mini = true,
        _icon = null,
        _label = null;
@@ -922,7 +926,7 @@ class FloatingActionButton extends Widget {
     this.elevation,
     required this.onPressed,
     this.shape,
-    this.heroTag,
+    this.heroTag = const _DefaultFabHeroTag(),
   }) : mini = false,
        _icon = null,
        _label = null;
@@ -936,7 +940,7 @@ class FloatingActionButton extends Widget {
     this.elevation,
     required this.onPressed,
     this.shape,
-    this.heroTag,
+    this.heroTag = const _DefaultFabHeroTag(),
     Widget? icon,
     required Widget label,
   }) : child = null,
@@ -953,7 +957,9 @@ class FloatingActionButton extends Widget {
   final bool mini;
   final ShapeBorder? shape;
 
-  /// Accepted and unused: there are no hero transitions.
+  /// The Flutter host uses its default tag when omitted. Pass null to
+  /// disable the Hero. Flutter compares custom tags as Dart objects.
+  /// Other renderers receive the string representation.
   final Object? heroTag;
   final Widget? _icon;
   final Widget? _label;
@@ -976,6 +982,15 @@ class FloatingActionButton extends Widget {
         id: _idOf(key),
       ),
       {
+        if (heroTag is! _DefaultFabHeroTag)
+          'heroTag': switch (heroTag) {
+            null => null,
+            String tag => tag,
+            final tag when owner.host.isMounted &&
+                    owner.host.renderer is LocalHeroTagHost =>
+              LocalHeroTag(tag),
+            final tag => tag.toString(),
+          },
         'backgroundColor': ?backgroundColor?._hex,
         'foregroundColor': ?foregroundColor?._hex,
       },
