@@ -1337,6 +1337,7 @@ class FlutterUIRenderer
         );
       case 'progress-circular':
         return CircularProgressIndicator(
+          strokeWidth: _double(p['strokeWidth']),
           semanticsLabel: label,
           value: indeterminate ? null : _double(p['value']) ?? 0,
           color: color,
@@ -1359,7 +1360,7 @@ class FlutterUIRenderer
           width: size,
           height: size,
           child: CircularProgressIndicator(
-            strokeWidth: 2,
+            strokeWidth: _double(p['strokeWidth']) ?? 2,
             color: color,
             semanticsLabel: label,
           ),
