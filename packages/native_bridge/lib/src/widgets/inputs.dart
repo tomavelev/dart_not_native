@@ -113,7 +113,7 @@ class FocusNode extends ChangeNotifier {
 
   final String? debugLabel;
 
-  /// Accepted for Flutter's signature and not consulted.
+  /// Exclude this field from traversal while allowing an explicit request.
   bool skipTraversal;
   bool canRequestFocus;
 
@@ -187,8 +187,7 @@ class FocusManager {
 
   FocusNode? _primary;
 
-  /// The node of the field that has the keyboard - if that field was given a
-  /// node. A field without one is focused by the platform and invisible here.
+  /// The focused node, including an implicit node owned by a text field.
   FocusNode? get primaryFocus => _primary;
 }
 
@@ -205,20 +204,9 @@ class FocusScopeNode {
   /// Moves the keyboard to [node]'s field.
   void requestFocus([FocusNode? node]) => node?.requestFocus();
 
-  /// Sends the keyboard to the field after the one that has it, in the
-  /// order the fields are built, and round to the first after the last.
-  ///
-  /// "The one that has it" is the field whose `onSubmitted` or
-  /// `onEditingComplete` this is called from - which is where it is nearly
-  /// always called from - or else the field whose [FocusNode] last reported
-  /// the keyboard. Called from anywhere else with no such node, it has no
-  /// way to know where the keyboard is, and starts from the first field.
-  /// Read-only and disabled fields, and ones whose node says
-  /// `skipTraversal`, are passed over.
-  ///
-  /// False when there is no other field to go to. A field with
-  /// `TextInputAction.next` is also moved on from by the renderer, to the
-  /// same field.
+  /// Advances in the topmost modal or the current page. Fields follow their
+  /// traversal group order, wrapping after the last eligible field.
+  /// Returns false if there is no other editable, traversable field.
   bool nextFocus() => _owner._moveFocus(1);
 
   /// As [nextFocus], the other way.
@@ -316,7 +304,7 @@ enum TextInputAction {
   search,
   send,
 
-  /// Moves to the next field in the tree's reading order.
+  /// Moves to the next field in traversal order.
   next,
 
   /// Moves back to the preceding field.
@@ -827,20 +815,8 @@ class TextField extends Widget {
     final controller =
         this.controller ??
         (formats.isEmpty ? null : owner._formattedController());
-    // Every field has a node, its own or one kept for its place, so that
-    // `FocusScope.nextFocus` has somewhere to send the keyboard. Only a node
-    // the app gave is told about focus and blur: that is an event per field
-    // per move, and nobody is listening to a node nobody holds.
-    final given = this.focusNode;
-    final focusNode = owner._focusFor(given);
+    final focusNode = owner._focusFor(this.focusNode);
     controller?._owner = owner;
-    if (owner._hidden == 0 &&
-        (enabled ?? this.decoration?.enabled ?? true) &&
-        !readOnly &&
-        focusNode.canRequestFocus &&
-        !focusNode.skipTraversal) {
-      owner._focusOrder.add(focusNode);
-    }
     // The controller tracks the value as it is typed (without bumping its
     // version, so no forced re-render per keystroke); the field's own callback
     // still runs. The node carries the version, so a renderer can tell an
@@ -896,24 +872,37 @@ class TextField extends Widget {
     }
     final id = _idOf(key);
     final eventId = bindings.allocate(key: id);
+    if (owner._hidden == 0) {
+      final group = owner._focusGroup;
+      if (focusNode.skipTraversal || !focusNode.canRequestFocus) {
+        group.custom = true;
+      }
+      group.add((
+        node: focusNode,
+        id: eventId,
+        skip: group.skip ||
+            !(enabled ?? this.decoration?.enabled ?? true) ||
+            readOnly ||
+            !focusNode.canRequestFocus ||
+            focusNode.skipTraversal,
+      ));
+    }
     if (controller != null || onChanged != null) {
       bindings.on('${eventId}_change', handleEdit);
     }
     bindings.onText(
       eventId,
       onSubmitted: handleSubmitted,
-      onFocus: onFocus == null && given == null
-          ? null
-          : () {
-              given?._report(true);
-              onFocus?.call();
-            },
-      onBlur: onBlur == null && given == null
-          ? null
-          : () {
-              given?._report(false);
-              onBlur?.call();
-            },
+      onFocus: () {
+        if (!owner._alive || focusNode._owner != owner) return;
+        focusNode._report(true);
+        onFocus?.call();
+      },
+      onBlur: () {
+        if (!owner._alive || focusNode._owner != owner) return;
+        focusNode._report(false);
+        onBlur?.call();
+      },
     );
     final tap = onTap;
     if (tap != null) bindings.onTap('${eventId}_tap', tap);

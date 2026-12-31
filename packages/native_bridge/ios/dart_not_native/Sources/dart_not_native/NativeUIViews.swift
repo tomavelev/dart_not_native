@@ -2982,6 +2982,25 @@ final class DnnAppBarView: UIView {
 /// and its text would start at the very edge: [insets] is the room, for the
 /// text, the placeholder and the caret alike.
 final class DnnTextField: UITextField {
+  var onTab: ((Int) -> Void)?
+
+  override var keyCommands: [UIKeyCommand]? {
+    guard onTab != nil else { return super.keyCommands }
+    var commands = super.keyCommands ?? []
+    func addTab(_ flags: UIKeyModifierFlags) {
+      let command = UIKeyCommand(input: "\t", modifierFlags: flags, action: #selector(traverse(_:)))
+      if #available(iOS 15.0, *) { command.wantsPriorityOverSystemBehavior = true }
+      commands.append(command)
+    }
+    addTab([])
+    addTab(.shift)
+    return commands
+  }
+
+  @objc private func traverse(_ command: UIKeyCommand) {
+    onTab?(command.modifierFlags.contains(.shift) ? -1 : 1)
+  }
+
   var insets: UIEdgeInsets? {
     didSet {
       invalidateIntrinsicContentSize()

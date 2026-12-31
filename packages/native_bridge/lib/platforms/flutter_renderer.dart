@@ -113,6 +113,7 @@ class FlutterUIRenderer
 
   final Map<String, Function(Map<String, dynamic>)> _handlers = {};
   final Map<String, TextEditingController> _controllers = {};
+  final Map<String, FocusNode> _fieldNodes = {};
   final Map<String, String> _appliedValues = {};
   final Map<String, (int?, int?)> _appliedVersions = {};
   final Map<String, _LazyListController> _scrollControllers = {};
@@ -263,6 +264,7 @@ class FlutterUIRenderer
       controller.dispose();
     }
     _controllers.clear();
+    _fieldNodes.clear();
     _appliedValues.clear();
     _appliedVersions.clear();
     _scrollControllers.clear();
@@ -377,6 +379,15 @@ class FlutterUIRenderer
     };
     final swiped = node.props[RootProps.backSwipePage] == true;
     var built = _buildNode(node, context);
+    if (node.props['orderedFocus'] == true) {
+      built = _inside(
+        built,
+        (child) => FocusTraversalGroup(
+          policy: OrderedTraversalPolicy(),
+          child: child,
+        ),
+      );
+    }
     if (node.props['mergeSemantics'] == true) {
       built = _inside(built, (child) => MergeSemantics(child: child));
     }
@@ -647,7 +658,17 @@ class FlutterUIRenderer
         }
         // Later children on top, each given the whole area rather than
         // scrolling with the screen underneath.
-        return Stack(fit: StackFit.expand, children: build(children));
+        final layers = build(children);
+        if (children.isNotEmpty &&
+            (children.last.type == 'Dialog' ||
+                children.last.type == 'BottomSheet')) {
+          // A modal gets its own Tab loop, including its action buttons.
+          for (var i = 0; i < layers.length - 1; i++) {
+            layers[i] = ExcludeFocus(child: layers[i]);
+          }
+          layers.last = FocusScope(autofocus: true, child: layers.last);
+        }
+        return Stack(fit: StackFit.expand, children: layers);
       case 'Dialog':
         return _dialog(p, children, context);
       case 'BottomSheet':
@@ -3515,6 +3536,7 @@ class _NodeTextFieldState extends State<_NodeTextField> {
   @override
   void initState() {
     super.initState();
+    _registerField();
     _focusNode.addListener(_reportFocus);
     WidgetsBinding.instance.addPostFrameCallback((_) => _applyFocusRequest());
   }
@@ -3522,7 +3544,28 @@ class _NodeTextFieldState extends State<_NodeTextField> {
   @override
   void didUpdateWidget(_NodeTextField old) {
     super.didUpdateWidget(old);
+    _unregisterField(old);
+    _registerField();
     _applyFocusRequest();
+  }
+
+  void _registerField() {
+    _focusNode.skipTraversal = widget.props['focusSkip'] == true;
+    if (_eventId.isNotEmpty && widget.props.containsKey('focusNext')) {
+      widget.renderer._fieldNodes[_eventId] = _focusNode;
+    }
+  }
+
+  void _unregisterField(_NodeTextField field) {
+    final nodes = field.renderer._fieldNodes;
+    final id = field.props['eventId'];
+    if (nodes[id] == _focusNode) nodes.remove(id);
+  }
+
+  void _traverse(bool backward) {
+    final id = widget.props[backward ? 'focusPrevious' : 'focusNext'];
+    final target = widget.renderer._fieldNodes[id];
+    if (target != null && target.canRequestFocus) target.requestFocus();
   }
 
   /// Takes or gives up the keyboard when the app asks: once for `autofocus`,
@@ -3560,6 +3603,7 @@ class _NodeTextFieldState extends State<_NodeTextField> {
 
   @override
   void dispose() {
+    _unregisterField(widget);
     _focusNode
       ..removeListener(_reportFocus)
       ..dispose();
@@ -3582,7 +3626,11 @@ class _NodeTextFieldState extends State<_NodeTextField> {
     // field, which is the other renderers' plain-label layout; Flutter draws
     // that as a Text of its own, since InputDecoration has no place for it.
     final floating = label != null && p['floatingLabel'] != false;
-    final field = TextField(
+    final ordered = p.containsKey('focusNext');
+    final previous = p['textInputAction'] == 'previous';
+    final move = previous || p['textInputAction'] == 'next';
+    final iosPrevious = previous && defaultTargetPlatform == TargetPlatform.iOS;
+    Widget field = TextField(
       controller: _controller,
       focusNode: _focusNode,
       enabled: p['enabled'] != false,
@@ -3599,12 +3647,16 @@ class _NodeTextFieldState extends State<_NodeTextField> {
         p['textInputAction'],
         multiline: maxLines > 1 && p['obscureText'] != true,
       ),
-      // Elsewhere EditableText moves focus itself before onSubmitted.
-      onEditingComplete: defaultTargetPlatform == TargetPlatform.iOS &&
-              p['textInputAction'] == 'previous'
+      // Suppress EditableText's default traversal when the form supplies
+      // its own links. Flutter still calls onSubmitted exactly once.
+      onEditingComplete: (ordered && move) || iosPrevious
           ? () {
               _controller.clearComposing();
-              _focusNode.previousFocus();
+              if (ordered) {
+                _traverse(previous);
+              } else {
+                _focusNode.previousFocus();
+              }
             }
           : null,
       keyboardType: switch (p['keyboardType']) {
@@ -3714,6 +3766,13 @@ class _NodeTextFieldState extends State<_NodeTextField> {
         widget.renderer.handleEvent('${_eventId}_submit', {'value': value});
       },
     );
+    final index = p['focusIndex'] as num?;
+    if (index != null) {
+      field = FocusTraversalOrder(
+        order: NumericFocusOrder(index.toDouble()),
+        child: field,
+      );
+    }
     if (label == null || floating) return field;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
