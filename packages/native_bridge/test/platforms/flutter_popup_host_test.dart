@@ -1,0 +1,129 @@
+import 'package:dart_not_native/material.dart' show NativeUIAppHost;
+import 'package:dart_not_native/widgets.dart' as d;
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('a custom popup child has a tooltip', (tester) async {
+    final app = d.hostApp(
+      d.PopupMenuButton<int>(
+        tooltip: 'Filter tasks',
+        itemBuilder: (_) => const [],
+        child: const d.Text('All tasks'),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(child: NativeUIAppHost(app: app)),
+      ),
+    );
+    expect(find.byTooltip('Filter tasks'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.text('All tasks')),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
+  });
+
+  testWidgets(
+    'a menu hosted in an app bar opens outside the toolbar and handles Back',
+    (tester) async {
+      final selected = <int>[];
+      var canceled = 0;
+      final app = d.hostApp(
+        d.PopupMenuButton<int>(
+          initialValue: 1,
+          onSelected: selected.add,
+          onCanceled: () => canceled++,
+          itemBuilder: (_) => const [
+            d.PopupMenuItem(value: 1, child: d.Text('First')),
+            d.PopupMenuItem(value: 2, child: d.Text('Second')),
+          ],
+          child: const d.Padding(
+            padding: d.EdgeInsets.all(12),
+            child: d.Text('Filter'),
+          ),
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            appBar: AppBar(actions: [NativeUIAppHost(app: app)]),
+            body: const Text('Page'),
+          ),
+        ),
+      );
+      final trigger = find.text('Filter');
+      final before = tester.getRect(trigger);
+      Future<void> open() async {
+        await tester.tap(trigger);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(tester.getRect(trigger), before);
+        expect(find.text('First'), findsOneWidget);
+        expect(
+          tester.getCenter(find.text('Second')).dy,
+          greaterThan(before.bottom),
+        );
+      }
+
+      await open();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(canceled, 1);
+      expect(selected, isEmpty);
+      expect(find.text('Second'), findsNothing);
+      expect(find.text('Page'), findsOneWidget);
+      await open();
+      await tester.tap(find.text('Second'));
+      await tester.pumpAndSettle();
+      expect(selected, [2]);
+      expect(find.text('Second'), findsNothing);
+      await open();
+      await tester.tapAt(const Offset(20, 300));
+      await tester.pumpAndSettle();
+      expect(canceled, 2);
+      expect(find.text('Second'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'a bottom trigger opens above and a tall menu scrolls on a small screen',
+    (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(240, 260));
+      int? selected;
+      final app = d.hostApp(
+        d.PopupMenuButton<int>(
+          tooltip: 'Actions',
+          onSelected: (value) => selected = value,
+          itemBuilder: (_) => [
+            for (var i = 0; i < 10; i++)
+              d.PopupMenuItem(value: i, child: d.Text('Option $i')),
+          ],
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.bottomLeft,
+              child: NativeUIAppHost(app: app),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byTooltip('Actions'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.text('Option 0')).dy,
+        greaterThanOrEqualTo(0),
+      );
+      final last = find.text('Option 9');
+      await tester.ensureVisible(last);
+      await tester.pumpAndSettle();
+      await tester.tap(last);
+      await tester.pumpAndSettle();
+      expect(selected, 9);
+    },
+  );
+}

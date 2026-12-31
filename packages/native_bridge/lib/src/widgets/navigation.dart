@@ -813,7 +813,9 @@ Future<PopupMenuItem<T>?> _pickFromMenu<T>(
 /// A button that opens a menu of choices: the three dots of an app bar, or
 /// any [child] an app would rather show.
 ///
-/// The menu uses [showMenu]'s dialog. [menuPadding], [constraints] and
+/// The menu uses [showMenu]'s dialog. When the button is the root of a
+/// Flutter host, its menu opens beside it in the surrounding overlay.
+/// [menuPadding], [constraints] and
 /// Material styling apply to the panel inside it. The platform controls
 /// placement, so [offset] and [position] have no effect.
 ///
@@ -922,6 +924,12 @@ class PopupMenuButton<T> extends StatelessWidget {
     final value = picked.value;
     if (value != null) onSelected?.call(value);
   }
+
+  @override
+  WidgetNode _render(_Owner owner) => _withProps(super._render(owner), {
+    'popupMenuButton': true,
+    if (child != null && tooltip != null) 'tooltip': tooltip,
+  });
 
   @override
   Widget build(BuildContext context) {
