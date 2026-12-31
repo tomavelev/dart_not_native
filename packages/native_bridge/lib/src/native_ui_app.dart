@@ -52,6 +52,14 @@ abstract class NativeUIApp {
   /// Dispatch Back within this app when embedded in another navigator.
   bool handleModalBack() => _overlayBack.handleBack();
 
+  /// Whether this app needs Back before its enclosing route can be popped.
+  /// Widget apps also check their own page stacks and pop guards.
+  bool get canHandleHostBack => hasModalOverlay;
+
+  /// Offer Back to this app only. A host may share the process with other
+  /// apps, so it must not dispatch through the global system back handlers.
+  bool handleHostBack() => handleModalBack();
+
   /// Called after every render; Flutter hosts use it to trigger setState.
   void Function()? onChanged;
 

@@ -2109,10 +2109,12 @@ class NavigatorState extends State<Navigator> implements _BackSwipeable {
     return true;
   }
 
+  bool get _canPopPage => _routes.length > (_baseReplaced ? 1 : 0);
+
   /// Whether a modal or page can be popped.
   bool canPop() =>
       _host._overlays.isNotEmpty ||
-      (_baseReplaced ? _routes.length > 1 : _routes.isNotEmpty) ||
+      _canPopPage ||
       (_host._router?.canPop() ?? false) ||
       (_host.routerNav?.router.state.canGoBack ?? false);
 
@@ -2136,7 +2138,7 @@ class NavigatorState extends State<Navigator> implements _BackSwipeable {
   }
 
   bool _popRoute(Object? result) {
-    if (_routes.length <= (_baseReplaced ? 1 : 0)) return false;
+    if (!_canPopPage) return false;
     _host._notifyPopped(_routes.last, result);
     _complete(_routes.removeLast(), result);
     _host._requestRebuild();
@@ -2259,7 +2261,7 @@ class NavigatorState extends State<Navigator> implements _BackSwipeable {
 
   @override
   Widget build(BuildContext context) => _NodeWidget((owner) {
-    owner._navigators.add(this);
+    if (owner._hidden == 0) owner._navigators.add(this);
     _settleNamed();
     _base.child = widget.child;
     final pages = [if (!_baseReplaced) _base, ..._routes];
@@ -2994,13 +2996,7 @@ class AppBar extends Widget implements PreferredSizeWidget {
       owner.popOverlay();
       return;
     }
-    if (owner._refusePop()) return;
-    for (final navigator in owner._navigators.reversed) {
-      if (navigator._popRoute(null)) return;
-    }
-    final router = owner._router;
-    if (router != null && router.canPop()) return router.pop();
-    owner.routerNav?.goBack();
+    owner._popPage();
   }
 
   @override

@@ -28,6 +28,14 @@ class NavigationAppState {
 /// ```
 mixin NavigationHost on NativeUIApp {
   NavigationApp get nav;
+
+  @override
+  bool get canHandleHostBack =>
+      isMounted && (super.canHandleHostBack || nav.router.state.canGoBack);
+
+  @override
+  bool handleHostBack() =>
+      isMounted && (super.handleHostBack() || nav.goBack());
 }
 
 /// High-level navigation app widget

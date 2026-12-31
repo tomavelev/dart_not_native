@@ -73,7 +73,11 @@ Future<void> runNativeApp(
       theme: theme ?? _materialTheme(appTheme, Brightness.light),
       darkTheme: _materialTheme(appTheme.dark, Brightness.dark),
       themeMode: _themeMode(appTheme),
-      home: NativeUIAppHost(app: app, theme: appTheme),
+      home: NativeUIAppHost(
+        app: app,
+        theme: appTheme,
+        systemBack: systemBack,
+      ),
     ),
   );
 }

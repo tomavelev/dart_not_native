@@ -4619,8 +4619,11 @@ class NativeUIAppHost extends StatefulWidget {
     super.key,
     required this.app,
     this.theme = AppTheme.fallback,
+    this.systemBack = true,
   });
 
+  /// Let the hosted app handle Back before the enclosing Flutter route.
+  final bool systemBack;
   final NativeUIApp app;
   final AppTheme theme;
 
@@ -4810,12 +4813,12 @@ class NativeUIAppHostState extends State<NativeUIAppHost>
 
   @override
   Widget build(BuildContext context) => PopScope<Object?>(
-    // Hosted overlays are drawn inside this route. Let the route pop
-    // normally once the last overlay is gone.
-    canPop: !widget.app.hasModalOverlay,
+    // Flutter must know before a gesture starts whether the enclosing
+    // route can pop. A modal or page inside the current host goes first.
+    canPop: !widget.systemBack || !widget.app.canHandleHostBack,
     onPopInvokedWithResult: (didPop, _) {
-      if (!didPop && _route?.isCurrent == true) {
-        widget.app.handleModalBack();
+      if (!didPop && widget.systemBack && _route?.isCurrent == true) {
+        widget.app.handleHostBack();
       }
     },
     child: HostedAppTitle(

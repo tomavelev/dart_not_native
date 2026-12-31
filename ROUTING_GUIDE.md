@@ -13,6 +13,16 @@ One thing is different from Flutter in all three, and it is worth knowing
 before anything else: **pages do not transition.** A pushed page replaces what
 was on screen at once - no slide, no fade, no `Hero`.
 
+## Back inside a Flutter host
+
+When a Flutter route contains a `NativeUIAppHost`, Back first goes to the
+hosted modal, then to the current page's `PopScope` and navigation stack.
+Once the hosted app is at its root and allows Back, Flutter can pop the
+enclosing route. A Flutter route pushed above the host gets Back first.
+
+Pass `systemBack: false` to `NativeUIAppHost` or `runApp` to leave Back to
+the enclosing Flutter navigator.
+
 ## Pushing a page
 
 Exactly as in Flutter:

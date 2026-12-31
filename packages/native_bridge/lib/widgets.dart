@@ -852,6 +852,11 @@ class _Owner {
     final place = '${_slots.join('/')}/$slot';
     _scratchUsed.add(place);
     final scratch = _scratch.putIfAbsent(place, EventBindings.new);
+    // A hidden tab still builds its own router, but must not take over
+    // navigation from the visible page.
+    final previousRouter = _router;
+    final previousNav = routerNav;
+    final previousRoutes = _namedRoutes;
     _hidden++;
     try {
       scratch.runBuild(
@@ -860,6 +865,9 @@ class _Owner {
         invalidate: _requestRebuild,
       );
     } finally {
+      _router = previousRouter;
+      routerNav = previousNav;
+      _namedRoutes = previousRoutes;
       _hidden--;
     }
   }
@@ -1333,6 +1341,7 @@ class _Owner {
   /// is right whether or not something is pushed over it at the time.
   void _notifyRouterPagePopped(Object? result) {
     for (final entry in _popScopes.toList()) {
+      if (!entry.onStage) continue;
       final pushed = _navigators.any(
         (navigator) => navigator._routes.contains(entry.route),
       );
@@ -1512,6 +1521,8 @@ class _Owner {
     _navigators.clear();
     _popScopes.clear();
     _router = null;
+    routerNav = null;
+    _namedRoutes = null;
     _outerDirection = null;
     _appDirection = null;
     _applicationTitle = null;
@@ -1701,7 +1712,7 @@ class _Owner {
   /// own handler and is offered the gesture first; a dialog opened later is
   /// newer still, and one opened earlier is deferred to in [_handleBack].
   void _trackBack() {
-    final wanted = _navigators.any((navigator) => navigator._routes.isNotEmpty);
+    final wanted = _navigators.any((navigator) => navigator._canPopPage);
     if (wanted && !_backBound) {
       SystemBack.addHandler(_handleBack);
       _backBound = true;
@@ -1734,7 +1745,7 @@ class _Owner {
   bool get _wantsGuard =>
       _overlays.isNotEmpty ||
       _popBlocked ||
-      _navigators.any((navigator) => navigator._routes.isNotEmpty);
+      _navigators.any((navigator) => navigator._canPopPage);
 
   /// Keeps one history entry of this app's in the browser while there is
   /// something for Back to close, so that Back has something to come back
@@ -1808,11 +1819,21 @@ class _Owner {
     // An open dialog or sheet takes the gesture itself.
     if (_overlays.isNotEmpty) return false;
     for (final navigator in _navigators.reversed) {
-      if (navigator._routes.isEmpty) continue;
-      navigator._popRoute(null);
-      return true;
+      if (navigator._popRoute(null)) return true;
     }
     return false;
+  }
+
+  /// Page-level Back for an app bar or an enclosing host. Platform handlers
+  /// dispatch the guard, navigator and routers separately.
+  bool _popPage() {
+    if (_refusePop() || _handleBack()) return true;
+    final router = _router;
+    if (router != null && router.canPop()) {
+      router.pop();
+      return true;
+    }
+    return routerNav?.goBack() ?? false;
   }
 
   WidgetNode _renderStateful(StatefulWidget widget) {
@@ -1905,6 +1926,17 @@ class _WidgetHost extends NativeUIApp {
     );
   }
   late final _Owner _owner;
+
+  @override
+  bool get canHandleHostBack =>
+      isMounted &&
+      (super.canHandleHostBack ||
+          _owner._popBlocked ||
+          _owner._navigators.any((navigator) => navigator.canPop()));
+
+  @override
+  bool handleHostBack() =>
+      isMounted && (super.handleHostBack() || _owner._popPage());
 
   @override
   void init() {
