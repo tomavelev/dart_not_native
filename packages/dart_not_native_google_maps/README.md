@@ -25,7 +25,9 @@ GoogleMapView(
 
 Supply fresh marker sets with stable marker IDs. Animation defaults to off.
 Use the controller to move the camera after creation. Camera callbacks report
-both gestures and programmatic motion. The plugin owns controller disposal.
+both gestures and programmatic motion. In a Flutter host, a dialog over the
+map keeps the same controller while its slot stays in the tree. Removing the
+map lets the plugin dispose the controller.
 
 The location layer defaults to off. Obtain permission in the host before
 enabling it. The adapter does not request permissions or publish locations.

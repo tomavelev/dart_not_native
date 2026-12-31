@@ -110,6 +110,63 @@ void main() {
     },
   );
 
+  testWidgets('showing and dismissing a dialog keeps the live map controller', (
+    tester,
+  ) async {
+    final controllers = <GoogleMapController>[];
+    final app = d.hostApp(
+      d.MaterialApp(
+        home: d.Scaffold(
+          body: d.Builder(
+            builder: (context) => d.Column(
+              children: [
+                GoogleMapView(
+                  slotId: 'live-map',
+                  height: 200,
+                  initialCameraPosition: const CameraPosition(
+                    target: LatLng(1, 2),
+                  ),
+                  onMapCreated: controllers.add,
+                ),
+                d.TextButton(
+                  onPressed: () => d.showDialog<void>(
+                    context: context,
+                    builder: (context) => d.Dialog(
+                      child: d.TextButton(
+                        onPressed: () => d.Navigator.of(context).pop(),
+                        child: const d.Text('Close'),
+                      ),
+                    ),
+                  ),
+                  child: const d.Text('Open'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(MaterialApp(home: NativeUIAppHost(app: app)));
+    await tester.pumpAndSettle();
+    final id = platform.viewId;
+    platform.createView(id);
+    await tester.pumpAndSettle();
+    final controller = controllers.single;
+    for (final action in ['Open', 'Close']) {
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+      expect(platform.disposed, isEmpty);
+      expect(platform.viewId, id);
+    }
+    expect(find.text('Close'), findsNothing);
+    final update = CameraUpdate.newLatLng(const LatLng(3, 4));
+    await controller.moveCamera(update);
+    expect(platform.moves, [(id, update)]);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    expect(platform.disposed, [id]);
+  });
+
   testWidgets(
     'updates pins immediately by default and preserves route overlays',
     (tester) async {
