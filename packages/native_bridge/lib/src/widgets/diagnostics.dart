@@ -49,7 +49,6 @@ bool _checkProperties(_Owner owner, Widget widget) {
       check('MaterialApp.title', widget.title);
       check('MaterialApp.onGenerateTitle', widget.onGenerateTitle);
       check('MaterialApp.color', widget.color);
-      check('MaterialApp.scaffoldMessengerKey', widget.scaffoldMessengerKey);
       check(
         'MaterialApp.debugShowCheckedModeBanner',
         widget.debugShowCheckedModeBanner,

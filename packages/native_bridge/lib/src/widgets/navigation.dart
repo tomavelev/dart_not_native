@@ -140,17 +140,31 @@ class ScaffoldFeatureController<T, U> {
   T get widget => _widget;
 }
 
-/// Shows snackbars, like Flutter's `ScaffoldMessenger.of(context)`.
-abstract final class ScaffoldMessenger {
-  static ScaffoldMessengerState of(BuildContext context) =>
-      ScaffoldMessengerState._(_ownerOf(context));
+/// Access to the host's snackbar queue. A host supplies one above its
+/// root navigator, even when the screen is mounted without a [MaterialApp].
+/// A [GlobalKey<ScaffoldMessengerState>] also gives callers outside a
+/// build method access to the messenger.
+class ScaffoldMessenger extends StatefulWidget {
+  const ScaffoldMessenger({super.key, required this.child});
 
-  static ScaffoldMessengerState? maybeOf(BuildContext context) => of(context);
+  final Widget child;
+
+  static ScaffoldMessengerState of(BuildContext context) =>
+      maybeOf(context) ??
+      (throw StateError('No ScaffoldMessenger above this context.'));
+
+  static ScaffoldMessengerState? maybeOf(BuildContext context) =>
+      context.findAncestorStateOfType<ScaffoldMessengerState>();
+
+  @override
+  ScaffoldMessengerState createState() => ScaffoldMessengerState();
 }
 
-class ScaffoldMessengerState {
-  const ScaffoldMessengerState._(this._owner);
-  final _Owner _owner;
+/// The messenger found by [ScaffoldMessenger.of] or a global key.
+/// Messengers in the same host share its single visible snackbar queue.
+class ScaffoldMessengerState extends State<ScaffoldMessenger> {
+  @override
+  Widget build(BuildContext context) => widget.child;
 
   /// Shows [snackBar] - now if no other is showing, and otherwise once the
   /// ones asked for before it have gone, as in Flutter. A screen that wants
@@ -162,25 +176,26 @@ class ScaffoldMessengerState {
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showSnackBar(
     SnackBar snackBar,
   ) {
-    final queued = _owner.showSnackBar(snackBar);
+    final owner = _owner!;
+    final queued = owner.showSnackBar(snackBar);
     return ScaffoldFeatureController._(
       snackBar,
       queued.closed.future,
-      () => _owner._closeQueuedSnackBar(queued, SnackBarClosedReason.hide),
+      () => owner._closeQueuedSnackBar(queued, SnackBarClosedReason.hide),
     );
   }
 
   void hideCurrentSnackBar({
     SnackBarClosedReason reason = SnackBarClosedReason.hide,
-  }) => _owner._closeSnackBar(reason);
+  }) => _owner!._closeSnackBar(reason);
 
   void removeCurrentSnackBar({
     SnackBarClosedReason reason = SnackBarClosedReason.remove,
-  }) => _owner._closeSnackBar(reason);
+  }) => _owner!._closeSnackBar(reason);
 
   /// Drops every snackbar waiting its turn and hides the one showing. The
   /// ones dropped close with [SnackBarClosedReason.remove].
-  void clearSnackBars() => _owner._clearSnackBars();
+  void clearSnackBars() => _owner!._clearSnackBars();
 }
 
 /// A snackbar asked for, and the future that says how it went.
@@ -2484,8 +2499,8 @@ class MaterialApp extends StatefulWidget {
 
   final GlobalKey<NavigatorState>? navigatorKey;
 
-  /// Accepted for Flutter's signature; `ScaffoldMessenger.of(context)` is the
-  /// way to a snackbar here.
+  /// A `GlobalKey<ScaffoldMessengerState>` for showing snackbars from
+  /// outside the widget tree, shared by [builder] and the pages it wraps.
   final Key? scaffoldMessengerKey;
 
   /// Namespace for registered properties. A controller supplied without a
@@ -2527,6 +2542,8 @@ class MaterialApp extends StatefulWidget {
 }
 
 class _MaterialAppState extends State<MaterialApp> {
+  // Keep the navigation stack when the surrounding messenger key changes.
+  late final _defaultNavigatorKey = GlobalKey<NavigatorState>();
   late final _localRestoration = RestorationController();
   String get _scopeId => widget.restorationScopeId ?? 'app';
   RestorationController? get _restoration => widget.restorationController ??
@@ -2735,7 +2752,10 @@ class _MaterialAppState extends State<MaterialApp> {
     } else {
       first = widget.home ?? const SizedBox.shrink();
     }
-    final navigator = Navigator._(key: widget.navigatorKey, child: first);
+    final navigator = Navigator._(
+      key: widget.navigatorKey ?? _defaultNavigatorKey,
+      child: first,
+    );
     // The pages are what the screen is, so the direction in force around
     // them is the screen's - whether that is the locale's, below, or one the
     // app's `builder` put in between.
@@ -2747,6 +2767,10 @@ class _MaterialAppState extends State<MaterialApp> {
     if (wrap != null) {
       final inner = app;
       app = Builder(builder: (context) => wrap(context, inner));
+    }
+    final messengerKey = widget.scaffoldMessengerKey;
+    if (messengerKey != null) {
+      app = ScaffoldMessenger(key: messengerKey, child: app);
     }
     final locale = _resolveLocale(widget.locale, widget.supportedLocales);
     _ensureLocalizations(locale);
