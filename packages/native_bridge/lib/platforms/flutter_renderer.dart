@@ -2925,14 +2925,13 @@ class FlutterUIRenderer
     );
   }
 
-  Widget _iconButton(Map<String, dynamic> p) => Tooltip(
-    message: _string(p['tooltip']),
-    child: IconButton(
-      icon: Icon(_iconOf(p, 'more_vert')),
-      color: _color(p['color']) ?? _textInForce,
-      iconSize: _double(p['size']),
-      onPressed: p['disabled'] == true ? null : _tap(p),
-    ),
+  Widget _iconButton(Map<String, dynamic> p) => IconButton(
+    tooltip: _optString(p['tooltip']),
+    isSelected: p['selected'] as bool?,
+    icon: Icon(_iconOf(p, 'more_vert')),
+    color: _color(p['color']) ?? _textInForce,
+    iconSize: _double(p['size']),
+    onPressed: p['disabled'] == true ? null : _tap(p),
   );
 
   Widget _fab(Map<String, dynamic> p) {
