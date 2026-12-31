@@ -1326,15 +1326,18 @@ class FlutterUIRenderer
   ) {
     // A loading node with no colour follows the theme primary.
     final color = _color(p['color']) ?? _primaryColor;
+    final label = _optString(p['semanticLabel']);
     final indeterminate = p['indeterminate'] == true;
     switch (p['type']) {
       case 'progress-linear':
         return LinearProgressIndicator(
+          semanticsLabel: label,
           value: indeterminate ? null : _double(p['value']) ?? 0,
           color: color,
         );
       case 'progress-circular':
         return CircularProgressIndicator(
+          semanticsLabel: label,
           value: indeterminate ? null : _double(p['value']) ?? 0,
           color: color,
         );
@@ -1355,7 +1358,11 @@ class FlutterUIRenderer
         return SizedBox(
           width: size,
           height: size,
-          child: CircularProgressIndicator(strokeWidth: 2, color: color),
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: color,
+            semanticsLabel: label,
+          ),
         );
     }
   }
