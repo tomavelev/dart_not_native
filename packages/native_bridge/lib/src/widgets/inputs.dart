@@ -303,9 +303,8 @@ abstract final class FocusScope {
 
 /// What the keyboard's return key says and does.
 ///
-/// Flutter's names. The protocol has two behaviours - close the keyboard, or
-/// move to the next field - so `next` is the second and every other action is
-/// the first.
+/// The Flutter host preserves Go, Next and multiline newlines. Other
+/// explicit actions currently use Done.
 enum TextInputAction {
   none,
   unspecified,
@@ -941,6 +940,7 @@ class TextField extends Widget {
             decoration!.floatingLabelBehavior == FloatingLabelBehavior.never)
           'floatingLabel': false,
         if (decoration?.errorText != null) 'error': decoration!.errorText,
+        'errorMaxLines': ?decoration?.errorMaxLines,
         'obscureText': obscureText,
         if (autofillHints == null || autofillHints!.isNotEmpty)
           'autofillHints': autofillHints?.toList(),
@@ -963,6 +963,7 @@ class TextField extends Widget {
         'maxLines': maxLines ?? math.max(minLines ?? 1, 4),
         if (minLines != null) 'minLines': minLines,
         'textInputAction': switch (textInputAction) {
+          TextInputAction.go => 'go',
           TextInputAction.next => 'next',
           TextInputAction.newline => 'newline',
           null when maxLines != 1 && !obscureText => 'newline',
