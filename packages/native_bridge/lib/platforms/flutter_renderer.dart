@@ -2480,18 +2480,28 @@ class FlutterUIRenderer
     final role = p['semanticRole'];
     final disabled = p['disabled'] as bool?;
     final selected = p['selected'] as bool?;
+    final expanded = p['expansionTileExpanded'] as bool?;
+    final strings = expanded == null ? null : MaterialLocalizations.of(context);
     if (semanticLabel != null || semanticTap != null || role != null ||
         disabled != null || selected != null || p['liveRegion'] == true ||
         p['excludeSemantics'] == true) {
       box = Semantics(
         label: semanticLabel,
+        // Material names these hints for the resulting action.
+        hint: expanded == true ? strings?.collapsedHint : strings?.expandedHint,
+        onTapHint: disabled == true
+            ? null
+            : expanded == true
+            ? strings?.expansionTileExpandedTapHint
+            : strings?.expansionTileCollapsedTapHint,
         container: true,
         selected: selected,
         enabled: disabled == null ? null : !disabled,
         button: role == 'button' || (role == null && semanticTap != null),
         header: role == 'heading',
         image: role == 'image',
-        liveRegion: p['liveRegion'] == true,
+        liveRegion: p['liveRegion'] == true ||
+            (expanded != null && defaultTargetPlatform == TargetPlatform.android),
         excludeSemantics: p['excludeSemantics'] == true,
         onTap: semanticTap == null || disabled == true
             ? null

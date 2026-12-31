@@ -1931,6 +1931,21 @@ class ExpansionTile extends StatefulWidget {
   State<ExpansionTile> createState() => _ExpansionTileState();
 }
 
+// Keep the state on the existing action so the title, subtitle and hint
+// share one focus stop, separate from the expanded children.
+class _ExpansionHeader extends Widget {
+  const _ExpansionHeader({required this.expanded, required this.child});
+
+  final bool expanded;
+  final ListTile child;
+
+  @override
+  WidgetNode _render(_Owner owner) => _withProps(
+    _passOn(owner, this, child),
+    {'expansionTileExpanded': expanded},
+  );
+}
+
 class _ExpansionTileState extends State<ExpansionTile> {
   late bool _open = widget.initiallyExpanded;
 
@@ -1957,20 +1972,23 @@ class _ExpansionTileState extends State<ExpansionTile> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ListTile(
-          key: widget.key is ValueKey ? widget.key : null,
-          leading: widget.leading,
-          title: widget.title,
-          subtitle: widget.subtitle,
-          dense: widget.dense,
-          enabled: widget.enabled,
-          contentPadding: widget.tilePadding,
-          textColor: _open ? widget.textColor : widget.collapsedTextColor,
-          iconColor: _open ? widget.iconColor : widget.collapsedIconColor,
-          trailing:
-              widget.trailing ??
-              Icon(_open ? Icons.expand_less : Icons.expand_more),
-          onTap: _toggle,
+        _ExpansionHeader(
+          expanded: _open,
+          child: ListTile(
+            key: widget.key is ValueKey ? widget.key : null,
+            leading: widget.leading,
+            title: widget.title,
+            subtitle: widget.subtitle,
+            dense: widget.dense,
+            enabled: widget.enabled,
+            contentPadding: widget.tilePadding,
+            textColor: _open ? widget.textColor : widget.collapsedTextColor,
+            iconColor: _open ? widget.iconColor : widget.collapsedIconColor,
+            trailing:
+                widget.trailing ??
+                Icon(_open ? Icons.expand_less : Icons.expand_more),
+            onTap: _toggle,
+          ),
         ),
         if (_open)
           body
