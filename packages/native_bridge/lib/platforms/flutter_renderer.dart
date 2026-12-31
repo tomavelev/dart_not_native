@@ -4948,7 +4948,11 @@ class _HostedPopupState extends State<_HostedPopup> {
         info.childPaintTransform,
         Offset.zero & info.childSize,
       );
-      final padding = MediaQuery.paddingOf(context);
+      // The trigger's Scaffold may already have consumed the keyboard
+      // insets. The popup occupies the overlay, so use its MediaQuery.
+      final overlay = Overlay.of(context).context;
+      final padding = MediaQuery.paddingOf(overlay) +
+          MediaQuery.viewInsetsOf(overlay);
       return Stack(
         fit: StackFit.expand,
         children: [

@@ -126,4 +126,31 @@ void main() {
       expect(selected, 9);
     },
   );
+
+  testWidgets('the popup stays above the keyboard', (tester) async {
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: 300 * tester.view.devicePixelRatio,
+    );
+    addTearDown(tester.view.resetViewInsets);
+    final app = d.hostApp(
+      d.PopupMenuButton<int>(
+        tooltip: 'Choose',
+        itemBuilder: (_) => [
+          for (var i = 0; i < 4; i++)
+            d.PopupMenuItem(value: i, child: d.Text('Item $i')),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(child: NativeUIAppHost(app: app)),
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('Choose'));
+    await tester.pumpAndSettle();
+    final keyboardTop = tester.getSize(find.byType(Scaffold)).height - 300;
+    expect(tester.getBottomLeft(find.text('Item 3')).dy, lessThan(keyboardTop));
+  });
 }
