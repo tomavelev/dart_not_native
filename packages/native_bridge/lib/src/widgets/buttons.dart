@@ -1830,9 +1830,9 @@ class LinearProgressIndicator extends Widget {
 
 /// A determinate (or, with a null [value], spinning) circular progress ring.
 ///
-/// [strokeWidth] is accepted and not carried; the ring is the platform's. Its
-/// size follows a [SizedBox] put around it, which is how Flutter code makes a
-/// small one for a button.
+/// The Flutter host uses [strokeWidth] for both spinning and determinate
+/// rings. Other renderers use their platform stroke. A [SizedBox] sets
+/// the outer size independently, for example inside a button.
 class CircularProgressIndicator extends Widget {
   const CircularProgressIndicator({
     super.key,
@@ -1882,6 +1882,7 @@ class CircularProgressIndicator extends Widget {
     // A key and a name travel with the ring: an id for a test to wait on, and
     // what a screen reader says is in progress.
     return _withProps(node, {
+      'strokeWidth': strokeWidth,
       'size': ?size,
       'semanticLabel': ?semanticsLabel,
       'id': ?_idOf(key),
