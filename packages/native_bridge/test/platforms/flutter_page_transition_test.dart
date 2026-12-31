@@ -226,4 +226,46 @@ void main() {
     expect(tester.getTopLeft(find.text('one')).dx, lessThan(width / 4));
     expect(find.text('two'), findsNothing);
   });
+
+  testWidgets('a replacement size listener receives an unchanged size', (
+    tester,
+  ) async {
+    final events = <String>[];
+    WidgetNode measured(String id) => UIBuilder.scaffold(
+      body: WidgetNode(
+        type: 'Box',
+        props: {'width': 120, 'height': 60, 'sizeEventId': id},
+      ),
+    );
+    for (final id in ['before', 'after']) {
+      renderer.onEvent(id, (_) => events.add(id));
+      await show(tester, measured(id));
+      await tester.pumpAndSettle();
+    }
+    await show(tester, measured('after'));
+    await tester.pumpAndSettle();
+    expect(events, ['before', 'after']);
+  });
+
+  testWidgets('only the arriving page reports its size during a push', (
+    tester,
+  ) async {
+    final widths = <Object?>[];
+    renderer.onEvent('measure', (data) => widths.add(data['width']));
+    WidgetNode measured(double width) => UIBuilder.scaffold(
+      body: WidgetNode(
+        type: 'Box',
+        props: {'width': width, 'height': 60, 'sizeEventId': 'measure'},
+      ),
+    );
+    await show(tester, measured(120));
+    await tester.pumpAndSettle();
+    widths.clear();
+    await show(
+      tester,
+      UIBuilder.withPageTransition(measured(160), {'kind': 'push', 'ms': 200}),
+    );
+    await tester.pumpAndSettle();
+    expect(widths, [160]);
+  });
 }
