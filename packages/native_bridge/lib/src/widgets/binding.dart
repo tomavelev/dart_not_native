@@ -53,7 +53,9 @@ class WidgetsBinding {
   /// callbacks normally run in the next microtask. Calling [ensureVisualUpdate]
   /// before then moves them to the host frame instead.
   void addPostFrameCallback(FrameCallback callback, {String? debugLabel}) {
-    _postFrame.add(callback);
+    // A shared frame can serve different zones. Report each failure to its
+    // caller and keep running later callbacks, including endOfFrame.
+    _postFrame.add(Zone.current.bindUnaryCallbackGuarded<Duration>(callback));
     if (_frameRequested || _postFrame.length > 1) return;
     scheduleMicrotask(() {
       if (!_frameRequested) _flush();

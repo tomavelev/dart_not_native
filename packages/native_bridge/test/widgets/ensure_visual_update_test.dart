@@ -1,9 +1,31 @@
+import 'dart:async';
+
 import 'package:dart_not_native/widgets.dart' as bridge;
 import 'package:flutter/scheduler.dart' show SchedulerPhase;
 import 'package:flutter/widgets.dart' show Builder, SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('a failed callback does not strand later frame work', (
+    tester,
+  ) async {
+    final binding = bridge.WidgetsBinding.instance;
+    final errors = <Object>[];
+    final failure = StateError('failed callback');
+    var ran = false;
+    var ended = false;
+    runZonedGuarded(() {
+      binding.addPostFrameCallback((_) => throw failure);
+    }, (error, _) => errors.add(error));
+    binding.addPostFrameCallback((_) => ran = true);
+    binding.endOfFrame.then((_) => ended = true);
+    binding.ensureVisualUpdate();
+    await tester.pump();
+    expect(errors, [failure]);
+    expect(ran, isTrue);
+    expect(ended, isTrue);
+  });
+
   testWidgets('an idle host runs queued work once at the requested frame', (
     tester,
   ) async {
