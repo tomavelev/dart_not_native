@@ -1517,20 +1517,25 @@ class FlutterUIRenderer
     ];
     final selected = (_double(p['selectedIndex']) ?? 0).toInt();
     if (labels.isEmpty) return const SizedBox.shrink();
-    // Flutter's TabBar wants a controller; the selection lives in the app, so
-    // one is made here around the index the tree carries and thrown away with
-    // the build.
+    final index = selected.clamp(0, labels.length - 1);
+    // Older Tabs nodes leave the scrolling decision to the renderer.
+    final scrollable = (p['isScrollable'] as bool?) ?? labels.length > 3;
     return DefaultTabController(
       length: labels.length,
-      initialIndex: selected.clamp(0, labels.length - 1),
-      child: TabBar(
-        tabs: [for (final label in labels) Tab(text: label)],
-        labelColor: _primaryColor,
-        indicatorColor: _primaryColor,
-        unselectedLabelColor: _textSecondaryColor,
-        isScrollable: labels.length > 3,
-        tabAlignment: labels.length > 3 ? TabAlignment.start : null,
-        onTap: (index) => _emit(p, {'index': index}),
+      initialIndex: index,
+      child: _TabSelection(
+        index: index,
+        child: TabBar(
+          tabs: [for (final label in labels) Tab(text: label)],
+          labelColor: _primaryColor,
+          indicatorColor: _primaryColor,
+          unselectedLabelColor: _textSecondaryColor,
+          isScrollable: scrollable,
+          tabAlignment: scrollable ? TabAlignment.start : null,
+          labelPadding: _edges(p['labelPadding']),
+          indicatorWeight: _double(p['indicatorWeight']) ?? 2.0,
+          onTap: (index) => _emit(p, {'index': index}),
+        ),
       ),
     );
   }
@@ -3372,6 +3377,31 @@ class FlutterUIRenderer
     'warning': Icons.warning,
     'error': Icons.error,
   };
+}
+
+/// DefaultTabController only reads initialIndex when it creates a controller.
+/// Follow later app selections without replaying a tap or resetting the strip.
+class _TabSelection extends StatefulWidget {
+  const _TabSelection({required this.index, required this.child});
+
+  final int index;
+  final TabBar child;
+
+  @override
+  State<_TabSelection> createState() => _TabSelectionState();
+}
+
+class _TabSelectionState extends State<_TabSelection> {
+  @override
+  void didUpdateWidget(_TabSelection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.index != oldWidget.index) {
+      DefaultTabController.of(context).animateTo(widget.index);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Keep the byte buffer stable across rebuilds. MemoryImage uses its
