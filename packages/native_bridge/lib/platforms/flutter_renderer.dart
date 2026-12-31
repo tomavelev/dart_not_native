@@ -2385,12 +2385,27 @@ class FlutterUIRenderer
 
     final sizeEventId = p['sizeEventId'];
     if (sizeEventId is String) {
-      box = _SizeReporter(
-        onSize: (size) => handleEvent(sizeEventId, {
-          'width': size.width,
-          'height': size.height,
-        }),
-        child: box,
+      final measured = box;
+      box = Builder(
+        builder: (context) {
+          // A transition lays out the departing page again. Its size event
+          // ID may already name a button on the arriving page. Read the
+          // page here, below the scope that also marks swipe previews.
+          final page = context
+              .dependOnInheritedWidgetOfExactType<_PageOf>()
+              ?.page;
+          return _SizeReporter(
+            eventId: sizeEventId,
+            onSize: (size) {
+              if (page != null && page != _page) return;
+              handleEvent(sizeEventId, {
+                'width': size.width,
+                'height': size.height,
+              });
+            },
+            child: measured,
+          );
+        },
       );
     }
 
@@ -5570,23 +5585,39 @@ class _NodeDraggableState extends State<_NodeDraggable> {
 
 /// Reports its child's size once it is laid out, and again when it changes.
 class _SizeReporter extends SingleChildRenderObjectWidget {
-  const _SizeReporter({required this.onSize, super.child});
+  const _SizeReporter({
+    required this.eventId,
+    required this.onSize,
+    super.child,
+  });
+
+  final String eventId;
 
   final ValueChanged<Size> onSize;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderSizeReporter(onSize);
+      _RenderSizeReporter(eventId, onSize);
 
   @override
   void updateRenderObject(
     BuildContext context,
     _RenderSizeReporter renderObject,
-  ) => renderObject.onSize = onSize;
+  ) {
+    renderObject.onSize = onSize;
+    if (renderObject.eventId != eventId) {
+      // A new listener has not seen this size. Keep the child's state.
+      renderObject.eventId = eventId;
+      renderObject._reported = null;
+      renderObject.markNeedsLayout();
+    }
+  }
 }
 
 class _RenderSizeReporter extends RenderProxyBox {
-  _RenderSizeReporter(this.onSize);
+  _RenderSizeReporter(this.eventId, this.onSize);
+
+  String eventId;
 
   ValueChanged<Size> onSize;
 

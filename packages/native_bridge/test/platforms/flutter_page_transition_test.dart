@@ -34,6 +34,43 @@ void main() {
     expect(find.text('two'), findsOneWidget);
   });
 
+  for (final kind in ['push', 'pop']) {
+    testWidgets('a departing size report cannot activate a button on $kind', (
+      tester,
+    ) async {
+      final events = <Map<String, dynamic>>[];
+      renderer.onEvent('shared', (data) => events.add(data));
+      await show(
+        tester,
+        UIBuilder.scaffold(
+          body: WidgetNode(
+            type: 'Box',
+            props: {'width': 120, 'height': 60, 'sizeEventId': 'shared'},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(events.single['width'], 120);
+      events.clear();
+
+      // Unkeyed bindings can allocate the same ID to a different callback
+      // on the next page. The old page is laid out again as it leaves.
+      await show(
+        tester,
+        UIBuilder.withPageTransition(
+          UIBuilder.scaffold(
+            body: UIBuilder.button(label: 'Menu', eventId: 'shared'),
+          ),
+          {'kind': kind, 'ms': 200},
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(events, isEmpty);
+      await tester.tap(find.text('Menu'));
+      expect(events, [isEmpty]);
+    });
+  }
+
   testWidgets('a pushed page comes in over the old one', (tester) async {
     await show(tester, page('one'));
     await show(tester, page('two', kind: 'push'));
@@ -188,5 +225,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(find.text('one')).dx, lessThan(width / 4));
     expect(find.text('two'), findsNothing);
+  });
+
+  testWidgets('a replacement size listener receives an unchanged size', (
+    tester,
+  ) async {
+    final events = <String>[];
+    WidgetNode measured(String id) => UIBuilder.scaffold(
+      body: WidgetNode(
+        type: 'Box',
+        props: {'width': 120, 'height': 60, 'sizeEventId': id},
+      ),
+    );
+    for (final id in ['before', 'after']) {
+      renderer.onEvent(id, (_) => events.add(id));
+      await show(tester, measured(id));
+      await tester.pumpAndSettle();
+    }
+    await show(tester, measured('after'));
+    await tester.pumpAndSettle();
+    expect(events, ['before', 'after']);
+  });
+
+  testWidgets('only the arriving page reports its size during a push', (
+    tester,
+  ) async {
+    final widths = <Object?>[];
+    renderer.onEvent('measure', (data) => widths.add(data['width']));
+    WidgetNode measured(double width) => UIBuilder.scaffold(
+      body: WidgetNode(
+        type: 'Box',
+        props: {'width': width, 'height': 60, 'sizeEventId': 'measure'},
+      ),
+    );
+    await show(tester, measured(120));
+    await tester.pumpAndSettle();
+    widths.clear();
+    await show(
+      tester,
+      UIBuilder.withPageTransition(measured(160), {'kind': 'push', 'ms': 200}),
+    );
+    await tester.pumpAndSettle();
+    expect(widths, [160]);
   });
 }
