@@ -14,6 +14,7 @@ class _OverlayEntry {
     this.kind,
     this.build, {
     this.scope,
+    this.route,
     this.barrierDismissible = true,
     this.isDrawer = false,
     this.side,
@@ -35,8 +36,18 @@ class _OverlayEntry {
   /// built under the same theme and the same providers.
   final _Scope? scope;
   final bool barrierDismissible;
-  final Completer<Object?> completer = Completer<Object?>();
   final String id = 'overlay_${_nextOverlayId++}';
+  final _OverlayRoute<dynamic>? route;
+
+  // Route.popped and the future returned by showDialog or
+  // showModalBottomSheet complete from the same dismissal.
+  late final Completer<Object?> completer =
+      route?._popped ?? Completer<Object?>();
+
+  void complete(Object? result) {
+    route?._navigator = null;
+    if (!completer.isCompleted) completer.complete(result);
+  }
 
   /// The overlay node around what the builder made.
   WidgetNode wrap(_Owner owner, WidgetNode node) {
@@ -69,11 +80,47 @@ class _OverlayEntry {
 
 int _nextOverlayId = 0;
 
+/// A modal has its own identity for the lifetime of the overlay. In
+/// particular a callback kept after dismissal must not see the page under
+/// the dialog as its current route.
+class _OverlayRoute<T> extends ModalRoute<T> {
+  _OverlayRoute(this.builder, {super.settings});
+
+  final WidgetBuilder builder;
+
+  @override
+  Widget _buildPage(BuildContext context) => builder(context);
+}
+
+Future<T?> _showModal<T>(
+  _OverlayKind kind, {
+  required BuildContext context,
+  required WidgetBuilder builder,
+  required bool dismissible,
+  required bool useRootNavigator,
+  required RouteSettings? settings,
+}) {
+  final route = _OverlayRoute<T>(builder, settings: settings)
+    .._navigator = Navigator.of(context, rootNavigator: useRootNavigator);
+  return _ownerOf(context).pushOverlay<T>(
+    _OverlayEntry(
+      kind,
+      (_) => _RouteScope(
+        route: route,
+        child: Builder(builder: route._buildPage),
+      ),
+      route: route,
+      scope: (context as _Context)._scope,
+      barrierDismissible: dismissible,
+    ),
+  );
+}
+
 /// Shows a modal dialog (usually an [AlertDialog]) over the app.
 ///
 /// [barrierDismissible] false makes the dialog one that only its own buttons
-/// close. The barrier's colour and label, and `useRootNavigator`, are accepted
-/// for Flutter's signature: the scrim is the platform's.
+/// close. The platform draws the scrim. [ModalRoute.of] inside the builder
+/// gives the dialog's own route, including [routeSettings].
 Future<T?> showDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -83,13 +130,13 @@ Future<T?> showDialog<T>({
   bool useSafeArea = true,
   bool useRootNavigator = true,
   RouteSettings? routeSettings,
-}) => _ownerOf(context).pushOverlay<T>(
-  _OverlayEntry(
-    _OverlayKind.dialog,
-    builder,
-    scope: (context as _Context)._scope,
-    barrierDismissible: barrierDismissible,
-  ),
+}) => _showModal<T>(
+  _OverlayKind.dialog,
+  context: context,
+  builder: builder,
+  dismissible: barrierDismissible,
+  useRootNavigator: useRootNavigator,
+  settings: routeSettings,
 );
 
 /// Shows a modal sheet rising from the bottom edge.
@@ -112,13 +159,13 @@ Future<T?> showModalBottomSheet<T>({
   bool? showDragHandle,
   bool useSafeArea = false,
   RouteSettings? routeSettings,
-}) => _ownerOf(context).pushOverlay<T>(
-  _OverlayEntry(
-    _OverlayKind.sheet,
-    builder,
-    scope: (context as _Context)._scope,
-    barrierDismissible: isDismissible,
-  ),
+}) => _showModal<T>(
+  _OverlayKind.sheet,
+  context: context,
+  builder: builder,
+  dismissible: isDismissible,
+  useRootNavigator: useRootNavigator,
+  settings: routeSettings,
 );
 
 /// Why a snackbar went away.
@@ -1652,6 +1699,14 @@ class Navigator extends StatefulWidget {
   /// The nearest navigator above [context].
   static NavigatorState of(BuildContext context, {bool rootNavigator = false}) {
     final owner = _ownerOf(context);
+    if (!rootNavigator) {
+      // The captured scope carries the opening page's providers even when
+      // the modal itself belongs to the root navigator.
+      final route = context.getInheritedWidgetOfExactType<_RouteScope>()?.route;
+      if (route is _OverlayRoute && route.navigator != null) {
+        return route.navigator!;
+      }
+    }
     final nearest = rootNavigator
         ? null
         : context.findAncestorStateOfType<NavigatorState>();
@@ -1777,8 +1832,11 @@ class NavigatorState extends State<Navigator> implements _BackSwipeable {
       ? (_routes.isNotEmpty && identical(_routes.first, route))
       : identical(route, _base);
 
-  bool _isCurrent(Route<dynamic> route) =>
-      identical(_routes.isEmpty ? _base : _routes.last, route);
+  bool _isCurrent(Route<dynamic> route) {
+    final top = _owner?._overlays.lastOrNull;
+    if (top != null) return identical(top.route, route);
+    return identical(_routes.isEmpty ? _base : _routes.last, route);
+  }
 
   /// Shows [route] over the page on screen. The future completes when it is
   /// popped, with the value it was popped with.
@@ -2038,13 +2096,14 @@ class NavigatorState extends State<Navigator> implements _BackSwipeable {
   /// a [PopScope] refused it.
   Future<bool> maybePop<T extends Object?>([T? result]) async {
     if (_host._refusePop()) return true;
-    if (!canPop() && _host._overlays.isEmpty) return false;
+    if (!canPop()) return false;
     pop<T>(result);
     return true;
   }
 
-  /// Whether there is a page to go back to.
+  /// Whether a modal or page can be popped.
   bool canPop() =>
+      _host._overlays.isNotEmpty ||
       (_baseReplaced ? _routes.length > 1 : _routes.isNotEmpty) ||
       (_host._router?.canPop() ?? false) ||
       (_host.routerNav?.router.state.canGoBack ?? false);
@@ -2082,6 +2141,12 @@ class NavigatorState extends State<Navigator> implements _BackSwipeable {
 
   @override
   void dispose() {
+    // A nested navigator can disappear while the host stays mounted.
+    for (final entry in _host._overlays.toList().reversed) {
+      if (identical(entry.route?.navigator, this)) {
+        _host._dismiss(entry, null);
+      }
+    }
     for (final route in _routes) {
       _complete(route, null);
     }
@@ -2909,6 +2974,10 @@ class AppBar extends Widget implements PreferredSizeWidget {
   }
 
   static void _popFrom(_Owner owner) {
+    if (owner._overlays.isNotEmpty) {
+      owner.popOverlay();
+      return;
+    }
     if (owner._refusePop()) return;
     for (final navigator in owner._navigators.reversed) {
       if (navigator._popRoute(null)) return;

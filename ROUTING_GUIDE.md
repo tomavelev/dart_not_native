@@ -105,6 +105,20 @@ that first; otherwise it pops a pushed page; otherwise it steps the named
 router back. So one back action does the right thing whether a modal is up or
 not.
 
+Inside a `showDialog` or `showModalBottomSheet` builder, `ModalRoute.of(context)`
+returns the modal's own route. It carries the supplied `routeSettings` and
+its `popped` future completes with the modal's result. Check `isCurrent`
+before finishing an asynchronous action so a late answer cannot close a
+different dialog.
+
+```dart
+final route = ModalRoute.of(context);
+final answer = await save();
+if (context.mounted && route?.isCurrent == true) {
+  Navigator.of(context).pop(answer);
+}
+```
+
 ### The history stack
 
 The navigator exposes the named router's stack, for a back button or a
