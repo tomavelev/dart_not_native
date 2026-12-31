@@ -18,6 +18,13 @@ HistoryAdapter platformHistory() => const NoHistoryAdapter();
 /// Starts Flutter's binding, so platform channels work before `runApp`.
 void ensureInitialized() => flutter.WidgetsFlutterBinding.ensureInitialized();
 
+/// Join the current frame if it is still building, or wake an idle host.
+void ensureVisualUpdate(void Function() onFrame) {
+  flutter.WidgetsFlutterBinding.ensureInitialized()
+    ..addPostFrameCallback((_) => onFrame())
+    ..ensureVisualUpdate();
+}
+
 /// The language the device is set to, as a `languageCode[_countryCode]` tag.
 String platformLocale() {
   // The binding supplies the host dispatcher, including locale overrides

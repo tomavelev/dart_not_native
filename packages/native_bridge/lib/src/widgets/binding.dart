@@ -39,7 +39,7 @@ class WidgetsBinding {
   final Stopwatch _clock = Stopwatch()..start();
   final List<FrameCallback> _postFrame = [];
   final List<WidgetsBindingObserver> _observers = [];
-  bool _flushScheduled = false;
+  bool _frameRequested = false;
 
   /// The last lifecycle state the platform reported, or null before the first.
   AppLifecycleState? get lifecycleState => _lifecycleState;
@@ -50,17 +50,32 @@ class WidgetsBinding {
   /// `initState`, where doing it directly would start a build inside a build.
   ///
   /// A build here is synchronous from `setState` to the render call, so
-  /// "after the frame" is the next microtask; called outside a build, it runs
-  /// then as well rather than waiting for a frame that may never come.
+  /// callbacks normally run in the next microtask. Calling [ensureVisualUpdate]
+  /// before then moves them to the host frame instead.
   void addPostFrameCallback(FrameCallback callback, {String? debugLabel}) {
-    _postFrame.add(callback);
-    if (_flushScheduled) return;
-    _flushScheduled = true;
-    scheduleMicrotask(_flush);
+    // A shared frame can serve different zones. Report each failure to its
+    // caller and keep running later callbacks, including endOfFrame.
+    _postFrame.add(Zone.current.bindUnaryCallbackGuarded<Duration>(callback));
+    if (_frameRequested || _postFrame.length > 1) return;
+    scheduleMicrotask(() {
+      if (!_frameRequested) _flush();
+    });
+  }
+
+  /// Requests a frame even when the host is idle. Call this after queuing
+  /// work from a notification or another event outside the rendering loop.
+  /// Multiple requests share a frame. A request while callbacks are running
+  /// schedules the next one.
+  void ensureVisualUpdate() {
+    if (_frameRequested) return;
+    platform_binding.ensureVisualUpdate(() {
+      _frameRequested = false;
+      _flush();
+    });
+    _frameRequested = true;
   }
 
   void _flush() {
-    _flushScheduled = false;
     final callbacks = List<FrameCallback>.of(_postFrame);
     _postFrame.clear();
     final now = _clock.elapsed;
