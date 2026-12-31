@@ -681,6 +681,8 @@ void Function(double, double?, double?) _reporting(
   Axis axis,
 ) {
   final listeners = _listenersAbove(owner._scope);
+  // Positions created internally have no attached controller owner.
+  final attachedOwner = position._owner;
   final version = position._version;
   if (position._sentVersion != version) {
     position._sentVersion = version;
@@ -690,7 +692,8 @@ void Function(double, double?, double?) _reporting(
     // Reject a previous fling before it changes the offset, metrics or
     // notifications. Same-version rebuilds can still report a clamped move.
     final build = EventBindings.eventBuild;
-    if (position._owner != owner || version != position._version ||
+    if (position._owner != attachedOwner ||
+        version != position._version ||
         (build != null && build < position._reportFromBuild)) {
       return;
     }
