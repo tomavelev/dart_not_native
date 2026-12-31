@@ -8,6 +8,37 @@ class _Router extends RouterConfig {
 }
 
 void main() {
+  test('validation keeps an explicitly undecorated field unstyled', () {
+    final error = ValueNotifier<String?>(null);
+    addTearDown(error.dispose);
+    final ui = AppTester.widget(
+      MaterialApp(
+        theme: ThemeData(
+          inputDecorationTheme: const InputDecorationTheme(
+            border: OutlineInputBorder(),
+            filled: true,
+            contentPadding: EdgeInsets.all(12),
+          ),
+        ),
+        home: ValueListenableBuilder<String?>(
+          valueListenable: error,
+          builder: (_, message, _) =>
+              TextFormField(decoration: null, forceErrorText: message),
+        ),
+      ),
+    );
+    addTearDown(ui.app.unmount);
+    for (final message in [null, 'Required', null]) {
+      error.value = message;
+      final props = ui.ofType('TextField').single.props;
+      expect(props['error'], message);
+      for (final name in ['border', 'fillColor', 'contentPadding']) {
+        expect(props.containsKey(name), isFalse, reason: name);
+      }
+    }
+  });
+
+
   test(
     'a generated title sees the resolved locale and overrides the literal',
     () {

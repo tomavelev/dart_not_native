@@ -17,7 +17,8 @@ class HostedAppTitle extends StatefulWidget {
 
 class _HostedAppTitleState extends State<HostedAppTitle> {
   bool _current = false;
-  bool _ownsTitle = false;
+  // A replacement may publish before Flutter disposes the previous host.
+  static _HostedAppTitleState? _owner;
   Title? _host;
 
   @override
@@ -46,12 +47,25 @@ class _HostedAppTitleState extends State<HostedAppTitle> {
   void _publish() {
     if (!_current) return;
     final value = widget.app.applicationTitle.value;
-    if (value == null && !_ownsTitle) return;
-    _ownsTitle = value != null;
+    if (value == null) {
+      _release();
+      return;
+    }
+    _owner = this;
+    _setTitle(value.title, value.color);
+  }
+
+  void _release() {
+    if (!identical(_owner, this)) return;
+    _owner = null;
+    if (_current) _setTitle(null, null);
+  }
+
+  void _setTitle(String? title, int? color) {
     SystemChrome.setApplicationSwitcherDescription(
       ApplicationSwitcherDescription(
-        label: value?.title ?? _host?.title ?? '',
-        primaryColor: value?.color ?? _host?.color.toARGB32() ?? 0,
+        label: title ?? _host?.title ?? '',
+        primaryColor: color ?? _host?.color.toARGB32() ?? 0,
       ),
     );
   }
@@ -59,6 +73,7 @@ class _HostedAppTitleState extends State<HostedAppTitle> {
   @override
   void dispose() {
     widget.app.applicationTitle.removeListener(_publish);
+    _release();
     super.dispose();
   }
 

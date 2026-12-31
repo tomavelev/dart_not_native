@@ -744,7 +744,7 @@ class TextField extends Widget {
   Map<String, dynamic> _look(_Owner owner) {
     final style = this.style;
     final decoration = this.decoration;
-    final defaults = decoration == null
+    final defaults = decoration == null || decoration is _ErrorOnlyDecoration
         ? null
         : _themeOf(owner).inputDecorationTheme;
     // Resolve each property before choosing the resting border.
@@ -1341,6 +1341,11 @@ class TextFormField extends FormField<String> {
   FormFieldState<String> createState() => _TextFormFieldState();
 }
 
+// Carry validation text without opting a decoration: null field into the theme.
+class _ErrorOnlyDecoration extends InputDecoration {
+  const _ErrorOnlyDecoration({required super.errorText});
+}
+
 class _TextFormFieldState extends FormFieldState<String> {
   TextEditingController? _own;
 
@@ -1406,9 +1411,8 @@ class _TextFormFieldState extends FormFieldState<String> {
       focusNode: field.focusNode,
       decoration: errorText == null
           ? decoration
-          : (decoration ?? const InputDecoration()).copyWith(
-              errorText: errorText,
-            ),
+          : decoration?.copyWith(errorText: errorText) ??
+                _ErrorOnlyDecoration(errorText: errorText),
       keyboardType: field.keyboardType,
       textInputAction: field.textInputAction,
       textCapitalization: field.textCapitalization,
