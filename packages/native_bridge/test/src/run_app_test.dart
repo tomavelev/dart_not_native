@@ -203,6 +203,19 @@ void main() {
       expect(SystemBackChannel.isBound, isFalse);
     });
 
+    testWidgets('Flutter Back pops the NavigationHost router', (tester) async {
+      final app = _RoutedApp();
+      await runNativeApp(app);
+      await tester.pumpAndSettle();
+      await app.nav.navigate('/next');
+      await tester.pumpAndSettle();
+      expect(find.text('Next'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Home'), findsOneWidget);
+      expect(app.canHandleHostBack, isFalse);
+    });
+
     testWidgets('a routing app pops a route on the platform gesture', (
       tester,
     ) async {

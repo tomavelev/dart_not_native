@@ -26,6 +26,78 @@ Future<void> pushHost(
 }
 
 void main() {
+  for (final named in [false, true]) {
+    final kind = named ? 'named' : 'pushed';
+    testWidgets('a hidden tab keeps its $kind page on Back', (tester) async {
+      final key = d.GlobalKey<d.NavigatorState>();
+      final index = d.ValueNotifier(1);
+      addTearDown(index.dispose);
+      final tab = named
+          ? d.MaterialApp(
+              navigatorKey: key,
+              routes: {
+                '/': (d.BuildContext _) => const d.Text('List'),
+                '/edit': (d.BuildContext _) => const d.Text('Editor'),
+              },
+            )
+          : d.MaterialApp(navigatorKey: key, home: const d.Text('List'));
+      await pushHost(
+        tester,
+        d.ValueListenableBuilder<int>(
+          valueListenable: index,
+          builder: (_, selected, _) => d.IndexedStack(
+            index: selected,
+            children: [const d.Text('Visible'), tab],
+          ),
+        ),
+      );
+      if (named) {
+        key.currentState!.pushNamed<void>('/edit');
+      } else {
+        key.currentState!.push<void>(
+          d.MaterialPageRoute<void>(builder: (_) => const d.Text('Editor')),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Editor'), findsOneWidget);
+      index.value = 0;
+      await tester.pumpAndSettle();
+      expect(find.text('Visible'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Home'), findsOneWidget);
+    });
+  }
+
+  testWidgets('only the visible named page hears its successful pop', (
+    tester,
+  ) async {
+    final key = d.GlobalKey<d.NavigatorState>();
+    final popped = <String>[];
+    d.Widget page(String name) => d.PopScope<void>(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) popped.add(name);
+      },
+      child: d.Text(name),
+    );
+    await pushHost(
+      tester,
+      d.MaterialApp(
+        navigatorKey: key,
+        routes: {
+          '/': (d.BuildContext _) => page('List'),
+          '/edit': (d.BuildContext _) => page('Editor'),
+        },
+      ),
+    );
+    key.currentState!.pushNamed<void>('/edit');
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(popped, ['Editor']);
+    expect(find.text('List'), findsOneWidget);
+  });
+
   testWidgets('a host can leave Back to Flutter while a bridge page is open', (
     tester,
   ) async {
