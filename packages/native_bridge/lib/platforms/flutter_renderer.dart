@@ -2801,6 +2801,8 @@ class FlutterUIRenderer
   ) {
     final disabled = (p['disabledIndices'] as List? ?? const []).toSet();
     final items = [for (final item in (p['items'] as List? ?? const [])) '$item'];
+    final hasIcon = p['hasIcon'] == true && children.isNotEmpty;
+    final itemCount = children.length - (hasIcon ? 1 : 0);
     final index = _double(p['selectedIndex'])?.toInt();
     // An index outside the list is no selection, not an assertion.
     final selected = index != null && index >= 0 && index < items.length
@@ -2822,6 +2824,7 @@ class FlutterUIRenderer
       child: DropdownButtonHideUnderline(
         child: DropdownButton<int>(
           value: selected,
+          icon: hasIcon ? buildNode(children.last, context) : null,
           isExpanded: true,
           isDense: true,
           items: [
@@ -2829,7 +2832,7 @@ class FlutterUIRenderer
               DropdownMenuItem(
                 value: i,
                 enabled: !disabled.contains(i),
-                child: children.length == items.length
+                child: itemCount == items.length
                     ? buildNode(children[i], context)
                     : Text(item, overflow: TextOverflow.ellipsis),
               ),

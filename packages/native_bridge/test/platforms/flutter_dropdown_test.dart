@@ -4,6 +4,41 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets(
+    'a custom dropdown icon opens the menu and stays out of its choices',
+    (tester) async {
+      final changes = <String?>[];
+      final filter = d.DropdownButton<String>(
+        value: '',
+        isExpanded: true,
+        icon: const d.Icon(d.Icons.filter_list),
+        items: const [
+          d.DropdownMenuItem(value: '', child: d.Text('Everyone')),
+          d.DropdownMenuItem(value: 'ana', child: d.Text('Ana')),
+        ],
+        onChanged: changes.add,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: NativeUIAppHost(app: d.hostApp(filter))),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.filter_list), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_drop_down), findsNothing);
+      expect(
+        tester.getSemantics(find.text('Everyone')),
+        isSemantics(label: 'Everyone', isButton: true, hasTapAction: true),
+      );
+      await tester.tap(find.byIcon(Icons.filter_list));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.filter_list), findsOneWidget);
+      await tester.tap(find.text('Ana').last);
+      await tester.pumpAndSettle();
+      expect(changes, ['ana']);
+    },
+  );
+
   testWidgets('a dropdown validation error stays in the hint', (tester) async {
     final field = d.DropdownButtonFormField<int>(
       decoration: const d.InputDecoration(labelText: 'Birth year'),
@@ -73,6 +108,7 @@ void main() {
         );
       }
 
+      expect(find.byIcon(Icons.arrow_drop_down), findsOneWidget);
       expectYear('2019');
       await tester.tap(find.text('2019'));
       await tester.pumpAndSettle();
@@ -88,6 +124,7 @@ void main() {
       final events = <String?>[];
       final field = d.DropdownButtonFormField<String>(
         initialValue: 'gone',
+        icon: const d.Icon(d.Icons.people),
         items: [
           d.DropdownMenuItem(
             value: 'gone',
@@ -114,6 +151,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.people), findsOneWidget);
       await tester.tap(find.text('Former member'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Former member').last);
