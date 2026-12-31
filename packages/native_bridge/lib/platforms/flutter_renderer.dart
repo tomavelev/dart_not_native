@@ -2793,9 +2793,14 @@ class FlutterUIRenderer
     final foreground =
         _color(p['foregroundColor']) ?? (themed ? _onPrimaryColor : null);
     final icon = Icon(_iconOf(p, 'add'));
+    // Explicit null opts out. Older nodes omit the key and keep Flutter's tag.
+    final heroTag = p.containsKey('heroTag')
+        ? p['heroTag']
+        : const FloatingActionButton(onPressed: null).heroTag;
     final label = _optString(p['label']);
     if (label != null) {
       return FloatingActionButton.extended(
+        heroTag: heroTag,
         tooltip: _optString(p['tooltip']),
         onPressed: _tap(p),
         backgroundColor: background,
@@ -2805,6 +2810,7 @@ class FlutterUIRenderer
       );
     }
     return FloatingActionButton(
+      heroTag: heroTag,
       tooltip: _optString(p['tooltip']),
       onPressed: _tap(p),
       backgroundColor: background,
