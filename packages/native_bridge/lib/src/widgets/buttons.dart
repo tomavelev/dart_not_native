@@ -852,7 +852,7 @@ class IconButton extends Widget {
       'outlined' => (null, scheme.onSurfaceVariant, scheme.outline),
       _ => (null, scheme.onSurfaceVariant, null),
     };
-    return UIBuilder.box(
+    final button = UIBuilder.box(
       width: 40,
       height: 40,
       shape: 'circle',
@@ -863,8 +863,6 @@ class IconButton extends Widget {
       opacity: pressed == null ? 0.38 : null,
       onTap: pressed == null ? null : (_, _) => pressed(),
       ripple: pressed != null,
-      semanticRole: pressed == null ? 'button' : null,
-      disabled: pressed == null,
       tooltip: tooltip,
       id: id,
       child: _withForeground(
@@ -874,6 +872,14 @@ class IconButton extends Widget {
         iconSize: iconSize ?? 24,
       ),
     );
+    // A box omits disabled: false by default. Keep the explicit state and
+    // announce the tooltip on the same node as the button action.
+    return _withProps(button, {
+      'semanticRole': 'button',
+      'disabled': pressed == null,
+      'selected': ?isSelected,
+      'mergeSemantics': true,
+    });
   }
 }
 
