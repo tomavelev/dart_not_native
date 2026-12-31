@@ -3133,11 +3133,24 @@ class FlutterUIRenderer
       height: _double(p['height']),
       child: builder is Widget Function(BuildContext)
           ? Builder(
-              key: _slotKeys.putIfAbsent(
-                slotId,
-                () => GlobalKey(debugLabel: 'flutterSlot:$slotId'),
-              ),
-              builder: builder,
+              builder: (context) {
+                // Both pages can show the same slot during a transition.
+                // Only the active one may mount its live widget. Read the
+                // page here so swipe previews also see their own scope.
+                final page = context
+                    .dependOnInheritedWidgetOfExactType<_PageOf>()
+                    ?.page;
+                if (page != null && page != _page) {
+                  return _single(children, context);
+                }
+                return Builder(
+                  key: _slotKeys.putIfAbsent(
+                    slotId,
+                    () => GlobalKey(debugLabel: 'flutterSlot:$slotId'),
+                  ),
+                  builder: builder,
+                );
+              },
             )
           : _single(children, context),
     );
@@ -7362,10 +7375,11 @@ class _Flight {
     this.tag,
     this.from,
     this.to,
-    this.child, {
+    Widget child, {
     bool arc = false,
     this.laidOut = false,
-  }) : _arc = arc ? MaterialRectArcTween(begin: from, end: to) : null;
+  }) : child = _PageOf(page: _Heroes.flight, child: child),
+       _arc = arc ? MaterialRectArcTween(begin: from, end: to) : null;
   final String tag;
   final Rect from;
   final Rect to;
@@ -7404,6 +7418,9 @@ class _Heroes extends ChangeNotifier {
 
   /// The page number the page beneath a back swipe is built as.
   static const beneath = -1;
+
+  /// The flying copy must not claim a live slot from either page.
+  static const flight = -2;
 
   _HeroBoxState? boxOf(String tag, {required int page}) {
     for (final box in _boxes[tag] ?? const <_HeroBoxState>[]) {

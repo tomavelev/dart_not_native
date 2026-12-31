@@ -281,6 +281,53 @@ void main() {
       expect(find.text('fallback'), findsOneWidget);
     });
 
+    testWidgets('one live slot survives overlapping routes on push and pop', (
+      tester,
+    ) async {
+      WidgetNode page(String name) => UIBuilder.scaffold(
+        body: UIBuilder.column(
+          children: [
+            UIBuilder.box(
+              hero: 'banner',
+              width: 140,
+              height: 50,
+              child: flutterSlotNode(
+                slotId: 'banner',
+                height: 50,
+                builder: (_) => const _Counter(),
+                fallback: UIBuilder.text('preview'),
+              ),
+            ),
+            UIBuilder.text(name),
+          ],
+        ),
+      );
+      await show(tester, page('one'));
+      await tester.tap(find.text('taps: 0'));
+      await tester.pump();
+
+      for (final kind in ['push', 'pop']) {
+        final next = page(kind == 'push' ? 'two' : 'one');
+        await show(
+          tester,
+          UIBuilder.withPageTransition(next, {'kind': kind, 'ms': 200}),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        final flight = find.byKey(const ValueKey<String>('hero banner'));
+        expect(
+          find.descendant(of: flight, matching: find.text('preview')),
+          findsOneWidget,
+        );
+        expect(find.text('one'), findsOneWidget);
+        expect(find.text('two'), findsOneWidget);
+        expect(find.byType(_Counter), findsOneWidget);
+        expect(find.text('taps: 1'), findsOneWidget);
+        await tester.pumpAndSettle();
+        expect(find.text('taps: 1'), findsOneWidget);
+      }
+    });
+
     testWidgets('a dialog preserves the slot until the slot itself leaves', (
       tester,
     ) async {
