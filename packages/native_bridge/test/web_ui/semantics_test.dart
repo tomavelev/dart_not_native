@@ -324,6 +324,53 @@ void main() {
       expect(box().hasAttribute('aria-label'), isFalse);
     });
 
+    test('a long-press ListTile supports keyboard and assistive activation',
+        () async {
+      final app = d.hostApp(
+        d.ListTile(
+          title: const d.Text('Hold'),
+          onLongPress: () => events.add('hold'),
+        ),
+      )..mount(renderer);
+      addTearDown(app.unmount);
+      await settle(0);
+
+      expect(attr(box(), 'role'), 'button');
+      expect(attr(box(), 'tabindex'), '0');
+      box().dispatchEvent(
+        web.MouseEvent('click', web.MouseEventInit(detail: 1, bubbles: true)),
+      );
+      expect(events, isEmpty);
+      box().dispatchEvent(key('Enter'));
+      box().dispatchEvent(key(' '));
+      box().click();
+      expect(events, ['hold', 'hold', 'hold']);
+    });
+
+    test('a disabled ListTile keeps its trailing button independent', () async {
+      final app = d.hostApp(
+        d.ListTile(
+          title: const d.Text('Item'),
+          enabled: false,
+          onTap: () => events.add('row'),
+          trailing: d.IconButton(
+            icon: const d.Icon(d.Icons.delete),
+            tooltip: 'Delete',
+            onPressed: () => events.add('delete'),
+          ),
+        ),
+      )..mount(renderer);
+      addTearDown(app.unmount);
+      await settle(0);
+
+      expect(attr(box(), 'role'), 'group');
+      expect(attr(box(), 'aria-disabled'), isNull);
+      expect(attr(box(), 'tabindex'), isNull);
+      box().dispatchEvent(key('Enter'));
+      (box().querySelector('button')! as web.HTMLElement).click();
+      expect(events, ['delete']);
+    });
+
     test('a long press alone makes no button', () async {
       await renderer.render(
         node('Box', {'longPressEventId': 'hold'}, [text('Hold me')]),
