@@ -2084,7 +2084,10 @@ class Card extends Widget {
         elevation ?? (_variant == 'elevated' ? 1 : 0),
         shadowColor,
       );
-      card = shadow == null ? node : _withProps(node, {'shadow': shadow});
+      card = _withProps(node, {
+        'shadow': ?shadow,
+        'clipBehavior': ?clipBehavior?.name,
+      });
     } else {
       // Flutter's card adds no padding of its own, and neither does this.
       final content = _passOn(

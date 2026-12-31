@@ -1661,6 +1661,14 @@ class FlutterUIRenderer
     _ => null,
   };
 
+  static Clip? _clipBehavior(Object? value) => switch (value) {
+    'hardEdge' => Clip.hardEdge,
+    'antiAlias' => Clip.antiAlias,
+    'antiAliasWithSaveLayer' => Clip.antiAliasWithSaveLayer,
+    'none' => Clip.none,
+    _ => null,
+  };
+
   Widget _card(
     Map<String, dynamic> p,
     List<WidgetNode> children,
@@ -1700,13 +1708,7 @@ class FlutterUIRenderer
     final variant = _string(p['variant'], 'elevated');
     return Card(
       margin: direct ? EdgeInsets.zero : null,
-      clipBehavior: switch (p['clipBehavior']) {
-        'hardEdge' => Clip.hardEdge,
-        'antiAlias' => Clip.antiAlias,
-        'antiAliasWithSaveLayer' => Clip.antiAliasWithSaveLayer,
-        'none' => Clip.none,
-        _ => null,
-      },
+      clipBehavior: _clipBehavior(p['clipBehavior']),
       elevation: switch (variant) {
         'outlined' || 'filled' => 0,
         _ => _double(p['elevation']) ?? 2,
@@ -2321,7 +2323,9 @@ class FlutterUIRenderer
               boxShadow: shadow == null ? null : [shadow],
             )
           : null,
-      clip: clip,
+      clipBehavior: clip
+          ? _clipBehavior(p['clipBehavior']) ?? Clip.antiAlias
+          : Clip.none,
       constraints: _boxConstraints(p),
       aspectRatio: ratio != null && ratio > 0 && ratio.isFinite ? ratio : null,
       duration: duration,
@@ -5019,7 +5023,7 @@ class _SwipeActionsRowState extends State<_SwipeActionsRow> {
 class _BoxFrame {
   const _BoxFrame({
     required this.decoration,
-    required this.clip,
+    required this.clipBehavior,
     required this.constraints,
     required this.aspectRatio,
     required this.duration,
@@ -5027,7 +5031,7 @@ class _BoxFrame {
   });
 
   final BoxDecoration? decoration;
-  final bool clip;
+  final Clip clipBehavior;
   final BoxConstraints? constraints;
   final double? aspectRatio;
 
@@ -5041,7 +5045,6 @@ class _BoxFrame {
     // With an aspect ratio the stated size bounds the ratio's box rather than
     // the painted one, so the ratio decides the axis the size left free.
     final own = ratio == null ? constraints : null;
-    final clipBehavior = clip ? Clip.antiAlias : Clip.none;
     Widget box = duration == null
         ? Container(
             constraints: own,
