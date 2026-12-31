@@ -59,6 +59,7 @@ import 'package:characters/characters.dart';
 import 'forms/form.dart' as forms;
 import 'run_app.dart';
 import 'src/icon_data.dart';
+import 'src/flutter_hero_tag.dart';
 import 'src/flutter_slots.dart';
 import 'src/glyph_widths.dart';
 import 'src/hero_arc.dart';

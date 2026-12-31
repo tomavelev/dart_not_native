@@ -30,6 +30,7 @@ import '../src/animation_ends.dart';
 import '../src/app_theme.dart';
 import '../src/contrast.dart' as contrast;
 import '../src/event_binding.dart';
+import '../src/flutter_hero_tag.dart';
 import '../src/flutter_slots.dart';
 import '../src/frame_probe.dart';
 import '../src/render_error.dart';
@@ -50,6 +51,7 @@ class FlutterUIRenderer
         NativeUIRenderer,
         HasFrameProbe,
         FlutterViewAdapterHost,
+        LocalHeroTagHost,
         ReversedLazyListHost,
         FrameTickerHost {
   @override
@@ -2794,9 +2796,11 @@ class FlutterUIRenderer
         _color(p['foregroundColor']) ?? (themed ? _onPrimaryColor : null);
     final icon = Icon(_iconOf(p, 'add'));
     // Explicit null opts out. Older nodes omit the key and keep Flutter's tag.
-    final heroTag = p.containsKey('heroTag')
-        ? p['heroTag']
-        : const FloatingActionButton(onPressed: null).heroTag;
+    final heroTag = switch (p) {
+      {'heroTag': LocalHeroTag(:final value)} => value,
+      {'heroTag': final tag} => tag,
+      _ => const FloatingActionButton(onPressed: null).heroTag,
+    };
     final label = _optString(p['label']);
     if (label != null) {
       return FloatingActionButton.extended(

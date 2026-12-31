@@ -958,7 +958,8 @@ class FloatingActionButton extends Widget {
   final ShapeBorder? shape;
 
   /// The Flutter host uses its default tag when omitted. Pass null to
-  /// disable the Hero. As with [Hero], custom tags travel as strings.
+  /// disable the Hero. Flutter compares custom tags as Dart objects.
+  /// Other renderers receive the string representation.
   final Object? heroTag;
   final Widget? _icon;
   final Widget? _label;
@@ -981,7 +982,15 @@ class FloatingActionButton extends Widget {
         id: _idOf(key),
       ),
       {
-        if (heroTag is! _DefaultFabHeroTag) 'heroTag': heroTag?.toString(),
+        if (heroTag is! _DefaultFabHeroTag)
+          'heroTag': switch (heroTag) {
+            null => null,
+            String tag => tag,
+            final tag when owner.host.isMounted &&
+                    owner.host.renderer is LocalHeroTagHost =>
+              LocalHeroTag(tag),
+            final tag => tag.toString(),
+          },
         'backgroundColor': ?backgroundColor?._hex,
         'foregroundColor': ?foregroundColor?._hex,
       },

@@ -1,4 +1,7 @@
-import 'package:dart_not_native/material.dart' show NativeUIAppHost;
+import 'dart:convert';
+
+import 'package:dart_not_native/material.dart'
+    show InMemoryRenderer, NativeUIAppHost, NativeUIAppHostState;
 import 'package:dart_not_native/widgets.dart' as d;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,6 +53,43 @@ void main() {
       d.FloatingActionButton(heroTag: null, onPressed: () {}),
     );
     expect(find.byType(Hero), findsNothing);
+  });
+
+  testWidgets('small and large FABs keep distinct object tags', (tester) async {
+    final first = Object();
+    final second = Object();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NativeUIAppHost(
+          app: d.hostApp(
+            d.Row(
+              children: [
+                d.FloatingActionButton.small(heroTag: first, onPressed: () {}),
+                d.FloatingActionButton.large(heroTag: second, onPressed: () {}),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final heroes = tester.widgetList<Hero>(find.byType(Hero));
+    expect(heroes.map((hero) => hero.tag), [same(first), same(second)]);
+  });
+
+  testWidgets('object tags remain serializable on both hosts', (tester) async {
+    final tag = Object();
+    final button = d.FloatingActionButton(heroTag: tag, onPressed: () {});
+    await showButton(tester, button);
+    final host = tester.state<NativeUIAppHostState>(find.byType(NativeUIAppHost));
+    final tree = jsonDecode(host.renderer.tree!.toJsonString());
+    expect(tree['props']['heroTag'], tag.toString());
+
+    final renderer = InMemoryRenderer();
+    final app = d.hostApp(button)..mount(renderer);
+    addTearDown(app.unmount);
+    expect(renderer.tree!.props['heroTag'], tag.toString());
   });
 
   testWidgets('a custom tag reaches the Flutter Hero', (tester) async {
