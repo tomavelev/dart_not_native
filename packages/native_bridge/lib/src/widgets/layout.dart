@@ -1516,6 +1516,7 @@ class Semantics extends Widget {
     this.hint,
     this.button,
     this.header,
+    this.checked,
     this.selected,
     this.enabled,
     this.image,
@@ -1531,6 +1532,7 @@ class Semantics extends Widget {
   final String? hint;
   final bool? button;
   final bool? header;
+  final bool? checked;
   final bool? selected;
   final bool? enabled;
   final bool? image;
@@ -1552,6 +1554,7 @@ class Semantics extends Widget {
     final live = liveRegion == true;
     final action = onTap;
     final state = <String, dynamic>{
+      'semanticChecked': ?checked,
       'selected': ?selected,
       if (enabled != null) 'disabled': !enabled!,
     };

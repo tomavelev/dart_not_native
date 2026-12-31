@@ -2525,13 +2525,16 @@ class FlutterUIRenderer
     final role = p['semanticRole'];
     final disabled = p['disabled'] as bool?;
     final selected = p['selected'] as bool?;
+    final checked = p['semanticChecked'] as bool?;
     final expanded = p['expansionTileExpanded'] as bool?;
     final strings = expanded == null ? null : MaterialLocalizations.of(context);
     if (semanticLabel != null || semanticTap != null || role != null ||
-        disabled != null || selected != null || p['liveRegion'] == true ||
+        disabled != null || selected != null || checked != null ||
+        p['liveRegion'] == true ||
         p['excludeSemantics'] == true) {
       box = Semantics(
         label: semanticLabel,
+        checked: checked,
         expanded: expanded,
         // Material names these hints for the resulting action.
         hint: expanded == true ? strings?.collapsedHint : strings?.expandedHint,
