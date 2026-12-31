@@ -117,6 +117,11 @@ class FlutterUIRenderer
   final Map<String, (int?, int?)> _appliedVersions = {};
   final Map<String, _LazyListController> _scrollControllers = {};
 
+  // Showing a modal inserts an Overlay above the page. A local key only
+  // matches siblings, so it cannot move a live platform view to that new
+  // parent. Keep one key per mounted slot, scoped to this renderer.
+  final Map<String, GlobalKey> _slotKeys = {};
+
   /// The visible range last sent for each lazy list, by list id.
   final Map<String, (int, int)> _reportedRanges = {};
   final Map<String, (double, double)> _reportedOffsets = {};
@@ -164,7 +169,9 @@ class FlutterUIRenderer
     _ends.follow(tree, animating: true);
     // A FlutterSlot this renderer drew and the tree no longer holds is done
     // with; its builder goes with it.
-    FlutterSlots.instance.sync(this, tree);
+    final slots = FlutterSlots.instance;
+    slots.sync(this, tree);
+    _slotKeys.removeWhere((id, _) => !slots.isRegistered(id));
     onTreeChanged?.call();
     if (_unknownTypes.isEmpty) return null;
     final reported = {..._unknownTypes};
@@ -269,6 +276,7 @@ class FlutterUIRenderer
     _reportedRanges.clear();
     _reportedOffsets.clear();
     _appliedScrollVersions.clear();
+    _slotKeys.clear();
     FlutterSlots.instance.release(this);
   }
 
@@ -3124,11 +3132,12 @@ class FlutterUIRenderer
       width: width,
       height: _double(p['height']),
       child: builder is Widget Function(BuildContext)
-          // Keyed by the slot, like the layer the native renderers use, so
-          // the widget keeps its State when the nodes around it change.
-          ? KeyedSubtree(
-              key: ValueKey<String>('flutterSlot:$slotId'),
-              child: Builder(builder: builder),
+          ? Builder(
+              key: _slotKeys.putIfAbsent(
+                slotId,
+                () => GlobalKey(debugLabel: 'flutterSlot:$slotId'),
+              ),
+              builder: builder,
             )
           : _single(children, context),
     );

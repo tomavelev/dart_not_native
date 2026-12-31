@@ -281,6 +281,34 @@ void main() {
       expect(find.text('fallback'), findsOneWidget);
     });
 
+    testWidgets('a dialog preserves the slot until the slot itself leaves', (
+      tester,
+    ) async {
+      WidgetNode body() => UIBuilder.center(
+        child: flutterSlotNode(
+          slotId: 'live',
+          height: 50,
+          builder: (_) => const _Counter(),
+        ),
+      );
+      await show(tester, body());
+      await tester.tap(find.text('taps: 0'));
+      await tester.pump();
+      await show(
+        tester,
+        UIBuilder.overlay(
+          child: body(),
+          overlays: [UIBuilder.dialog(title: 'Continue?')],
+        ),
+      );
+      expect(find.text('taps: 1'), findsOneWidget);
+      await show(tester, body());
+      expect(find.text('taps: 1'), findsOneWidget);
+      await show(tester, UIBuilder.text('gone'));
+      await show(tester, body());
+      expect(find.text('taps: 0'), findsOneWidget);
+    });
+
     testWidgets('the widget keeps its State across renders, and its builder '
         'goes when the node does', (tester) async {
       WidgetNode tree(String label) => UIBuilder.column(
