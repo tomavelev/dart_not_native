@@ -17,9 +17,8 @@ topics:
 
 # Apache-2.0; see LICENSE and NOTICE.
 environment:
-  sdk: ^3.10.8
-  # The plugin declaration below needs a Flutter that understands it.
-  flutter: '>=3.22.0'
+  sdk: ^3.12.0
+  flutter: '>=3.44.0'
 
 dependencies:
   flutter:

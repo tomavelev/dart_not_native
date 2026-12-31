@@ -32,6 +32,15 @@ For repeated runs in an approval-based shell, use the same absolute path to
 the executable each time. Only save a rule for a checkout you trust. It also
 allows future changes to the script and tests to execute with that access.
 
+## Android built-in Kotlin
+
+Run `./tool/verify_builtin_kotlin.sh` with Flutter 3.47 or newer, an
+AGP 9 Android template and an Android SDK. It creates a temporary Flutter
+app, adds the bridge from this checkout, enables built-in Kotlin and builds
+a debug APK. The probe checks the actual AGP version, the effective Gradle
+property and the compiled plugin class. It removes the temporary project on
+exit. The Android CI job runs both this probe and the AGP 8 root example.
+
 ## Test layers
 
 The framework renders **native UI** - Android Views, iOS UIViews, real DOM -
