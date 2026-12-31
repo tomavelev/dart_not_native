@@ -2097,13 +2097,14 @@ class NativeUIRenderer {
     // Only when one of them changed: the glyphs at the ends are views, and
     // there is no call to remake them on every keystroke.
     let fieldKeys = [
-      "keyboardType", "textCapitalization", "textAlign", "prefixIcon", "suffixIcon",
+      "keyboardType", "textInputAction", "textCapitalization", "textAlign", "prefixIcon", "suffixIcon",
       "suffixTappable", "suffixTooltip", "autofillHints", "autocorrect", "enableSuggestions",
     ]
     if fieldKeys.contains(where: { !valueEqual(oldNode[$0], newNode[$0]) }) {
       configureField(field, newNode)
       if field.isFirstResponder &&
-        (!valueEqual(oldNode["autocorrect"], newNode["autocorrect"]) ||
+        (!valueEqual(oldNode["textInputAction"], newNode["textInputAction"]) ||
+         !valueEqual(oldNode["autocorrect"], newNode["autocorrect"]) ||
          !valueEqual(oldNode["enableSuggestions"], newNode["enableSuggestions"])) {
         field.reloadInputViews()
       }
@@ -4271,9 +4272,6 @@ class NativeUIRenderer {
     }
     field.isSecureTextEntry = node["obscureText"] as? Bool ?? false
     field.borderStyle = .roundedRect
-    // What the return key says. UIKit has no traversal of its own, so what it
-    // then does is `focusFieldAfter`.
-    if node["textInputAction"] as? String == "next" { field.returnKeyType = .next }
     configureField(field, node)
     applyFieldLook(field, node)
     // A field's own name. UIKit falls back to the placeholder, which is the
@@ -4407,6 +4405,18 @@ class NativeUIRenderer {
   }
 
   private func configureField(_ field: UITextField, _ node: [String: Any]) {
+    switch node["textInputAction"] as? String {
+    case "go": field.returnKeyType = .go
+    case "search": field.returnKeyType = .search
+    case "send": field.returnKeyType = .send
+    case "next": field.returnKeyType = .next
+    case "continueAction": field.returnKeyType = .continue
+    case "join": field.returnKeyType = .join
+    case "route": field.returnKeyType = .route
+    case "emergencyCall": field.returnKeyType = .emergencyCall
+    case "done", "previous": field.returnKeyType = .done
+    default: field.returnKeyType = .default
+    }
     switch (node["autofillHints"] as? [String])?.first {
     case "email": field.textContentType = .emailAddress
     case "name": field.textContentType = .name
@@ -7183,7 +7193,9 @@ class NativeUIRenderer {
 
   private lazy var textFieldDelegate: TextFieldDelegate = {
     let delegate = TextFieldDelegate()
-    delegate.onNext = { [weak self] field in self?.focusFieldAfter(field) ?? false }
+    delegate.onTraverse = { [weak self] field, step in
+      self?.focusAdjacentField(field, step: step) ?? false
+    }
     delegate.nodeFor = { [weak self] field in self?.bindings[field.hash] }
     delegate.onTap = { [weak self] field in
       // The renderer putting the focus back after a rebuild is not a tap.
@@ -7275,7 +7287,7 @@ class NativeUIRenderer {
   }
 
   /**
-   Moves the keyboard to the text field after [field] in the rendered tree.
+   Moves to a neighboring field in the rendered tree.
 
    UIKit has no focus traversal to lean on - `nextFocusedView` is for hardware
    keyboards and focus engines, not for a return key - so the order comes from
@@ -7285,16 +7297,19 @@ class NativeUIRenderer {
    nowhere to go, where the keyboard closing is the right thing anyway.
    */
   @discardableResult
-  private func focusFieldAfter(_ field: UITextField) -> Bool {
+  private func focusAdjacentField(_ field: UITextField, step: Int) -> Bool {
     guard let container = rootContainer else { return false }
     var fields: [UITextField] = []
     collectTextFields(container, into: &fields)
     guard let index = fields.firstIndex(of: field) else { return false }
-    for candidate in fields[(index + 1)...] where candidate.isEnabled {
-      // The app still hears the submit; it just does not hear a blur, because
-      // the keyboard never left.
-      sendFieldEvent(field, suffix: "submit")
-      return candidate.becomeFirstResponder()
+    var i = index + step
+    while fields.indices.contains(i) {
+      let candidate = fields[i]
+      if candidate.isEnabled && candidate.becomeFirstResponder() {
+        sendFieldEvent(field, suffix: "submit")
+        return true
+      }
+      i += step
     }
     return false
   }
@@ -7532,15 +7547,9 @@ private class PaddedLabel: UILabel {
   }
 }
 
-/// Handles the return key: dismiss, or move to the next field.
-///
-/// Dismissing is the default, and resigning here is what fires
-/// `editingDidEndOnExit` and so the field's submit event. A field asking to
-/// advance is handled by [onNext] instead - which sends the submit itself,
-/// since it never resigns and so never triggers that event.
+/// Traversal sends submit itself. Otherwise UIKit sends editingDidEndOnExit.
 private class TextFieldDelegate: NSObject, UITextFieldDelegate {
-  /// Moves to the next field, answering whether there was one.
-  var onNext: ((UITextField) -> Bool)?
+  var onTraverse: ((UITextField, Int) -> Bool)?
 
   /// The node a field was built from, for what it says about typing.
   var nodeFor: ((UITextField) -> [String: Any]?)?
@@ -7575,8 +7584,11 @@ private class TextFieldDelegate: NSObject, UITextFieldDelegate {
   }
 
   func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-    if textField.returnKeyType == .next, onNext?(textField) == true {
-      // Handled: the caret is in the next field and the keyboard stayed up.
+    // UIKit has no Previous key. Use the requested action for traversal.
+    let action = nodeFor?(textField)?["textInputAction"] as? String
+    if (action == "next" || action == "previous"),
+      onTraverse?(textField, action == "next" ? 1 : -1) == true
+    {
       return false
     }
     textField.resignFirstResponder()

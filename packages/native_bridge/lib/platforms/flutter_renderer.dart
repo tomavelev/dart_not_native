@@ -2616,8 +2616,68 @@ class FlutterUIRenderer
         child: box,
       );
     }
+    if (p['mouseCursor'] case final String cursor) {
+      void send(String id, PointerEvent event) {
+        handleEvent(id, {
+          'x': event.localPosition.dx,
+          'y': event.localPosition.dy,
+          'globalX': event.position.dx,
+          'globalY': event.position.dy,
+          'dx': event.delta.dx,
+          'dy': event.delta.dy,
+          'buttons': event.buttons,
+        });
+      }
+
+      final enter = p['mouseEnterEventId'];
+      final exit = p['mouseExitEventId'];
+      final hover = p['mouseHoverEventId'];
+      box = MouseRegion(
+        cursor: _mouseCursor(cursor),
+        opaque: p['mouseOpaque'] != false,
+        hitTestBehavior: switch (p['mouseHitTest']) {
+          'translucent' => HitTestBehavior.translucent,
+          'deferToChild' => HitTestBehavior.deferToChild,
+          _ => HitTestBehavior.opaque,
+        },
+        onEnter: enter is String ? (event) => send(enter, event) : null,
+        onExit: exit is String ? (event) => send(exit, event) : null,
+        onHover: hover is String ? (event) => send(hover, event) : null,
+        child: box,
+      );
+    }
     return box;
   }
+
+  static MouseCursor _mouseCursor(String cursor) => switch (cursor) {
+    'none' => SystemMouseCursors.none,
+    'default' => SystemMouseCursors.basic,
+    'pointer' => SystemMouseCursors.click,
+    'not-allowed' => SystemMouseCursors.forbidden,
+    'wait' => SystemMouseCursors.wait,
+    'progress' => SystemMouseCursors.progress,
+    'context-menu' => SystemMouseCursors.contextMenu,
+    'help' => SystemMouseCursors.help,
+    'text' => SystemMouseCursors.text,
+    'vertical-text' => SystemMouseCursors.verticalText,
+    'cell' => SystemMouseCursors.cell,
+    'crosshair' => SystemMouseCursors.precise,
+    'move' => SystemMouseCursors.move,
+    'grab' => SystemMouseCursors.grab,
+    'grabbing' => SystemMouseCursors.grabbing,
+    'no-drop' => SystemMouseCursors.noDrop,
+    'alias' => SystemMouseCursors.alias,
+    'copy' => SystemMouseCursors.copy,
+    'all-scroll' => SystemMouseCursors.allScroll,
+    'ew-resize' => SystemMouseCursors.resizeLeftRight,
+    'ns-resize' => SystemMouseCursors.resizeUpDown,
+    'col-resize' => SystemMouseCursors.resizeColumn,
+    'row-resize' => SystemMouseCursors.resizeRow,
+    'zoom-in' => SystemMouseCursors.zoomIn,
+    'zoom-out' => SystemMouseCursors.zoomOut,
+    'auto' => MouseCursor.uncontrolled,
+    _ => MouseCursor.defer,
+  };
 
   /// The size a box states: [width]/[height] fix an axis, the min/max pairs
   /// bound it. Null when it states none, and the box then hugs its child.
@@ -3363,6 +3423,27 @@ class _NodeTextField extends StatefulWidget {
 }
 
 class _NodeTextFieldState extends State<_NodeTextField> {
+  static final _actions = TextInputAction.values.asNameMap();
+
+  // Unsupported actions assert when Flutter attaches a mobile keyboard.
+  static TextInputAction _action(Object? name, {required bool multiline}) {
+    final action = _actions[name] ?? TextInputAction.done;
+    if (action == TextInputAction.newline && !multiline) {
+      return TextInputAction.done;
+    }
+    return switch (defaultTargetPlatform) {
+      TargetPlatform.iOS when action == TextInputAction.none ||
+          action == TextInputAction.previous => TextInputAction.done,
+      TargetPlatform.android when const {
+        TextInputAction.continueAction,
+        TextInputAction.join,
+        TextInputAction.route,
+        TextInputAction.emergencyCall,
+      }.contains(action) => TextInputAction.done,
+      _ => action,
+    };
+  }
+
   /// The field's outline as the node states it: `border` is its kind, with
   /// a colour, a width and a radius where the app chose them.
   /// The outline [p] asks for, in the colour and width of [state] -
@@ -3484,14 +3565,18 @@ class _NodeTextFieldState extends State<_NodeTextField> {
       maxLines: p['obscureText'] == true ? 1 : maxLines,
       minLines: p['obscureText'] == true ? null : minLines?.clamp(1, maxLines),
       cursorColor: FlutterUIRenderer._color(p['cursorColor']),
-      // EditableText already moves focus for Next before calling onSubmitted.
-      textInputAction: switch (p['textInputAction']) {
-        'go' => TextInputAction.go,
-        'next' => TextInputAction.next,
-        'newline' when maxLines > 1 && p['obscureText'] != true =>
-          TextInputAction.newline,
-        _ => TextInputAction.done,
-      },
+      textInputAction: _action(
+        p['textInputAction'],
+        multiline: maxLines > 1 && p['obscureText'] != true,
+      ),
+      // Elsewhere EditableText moves focus itself before onSubmitted.
+      onEditingComplete: defaultTargetPlatform == TargetPlatform.iOS &&
+              p['textInputAction'] == 'previous'
+          ? () {
+              _controller.clearComposing();
+              _focusNode.previousFocus();
+            }
+          : null,
       keyboardType: switch (p['keyboardType']) {
         'number' => TextInputType.number,
         'decimal' => const TextInputType.numberWithOptions(decimal: true),

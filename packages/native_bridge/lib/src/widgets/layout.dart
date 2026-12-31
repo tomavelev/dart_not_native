@@ -1853,13 +1853,14 @@ class _HeroState extends State<Hero> {
 
 /// The pointer a mouse shows over a [MouseRegion].
 class MouseCursor {
-  const MouseCursor._(this.kind);
+  const MouseCursor._(this.kind, {bool defer = false}) : _defer = defer;
+  final bool _defer;
 
   /// The CSS name of the cursor.
   final String kind;
 
   /// Whatever the region beneath would show.
-  static const MouseCursor defer = MouseCursor._('auto');
+  static const MouseCursor defer = MouseCursor._('auto', defer: true);
 
   /// No decision: the platform's own.
   static const MouseCursor uncontrolled = MouseCursor._('auto');
@@ -1897,12 +1898,38 @@ abstract final class SystemMouseCursors {
   static const MouseCursor zoomOut = MouseCursor._('zoom-out');
 }
 
-/// A region that follows the mouse, in Flutter.
-///
-/// No renderer reports the pointer entering, leaving or moving, so [onEnter],
-/// [onExit] and [onHover] are accepted and never called, and [cursor] is not
-/// carried: a box that takes a tap already shows the platform's pointing hand
-/// in a browser. The [child] is drawn as it is.
+/// Pointer coordinates in logical pixels, relative to the window and region.
+sealed class PointerEvent {
+  PointerEvent._(Map<String, dynamic> data)
+    : position = _point(data, 'globalX', 'globalY'),
+      localPosition = _point(data, 'x', 'y'),
+      delta = _point(data, 'dx', 'dy'),
+      buttons = (data['buttons'] as num?)?.toInt() ?? 0;
+
+  static Offset _point(Map<String, dynamic> data, String x, String y) =>
+      Offset((data[x] as num?)?.toDouble() ?? 0, (data[y] as num?)?.toDouble() ?? 0);
+
+  final Offset position;
+  final Offset localPosition;
+  final Offset delta;
+  final int buttons;
+}
+
+class PointerEnterEvent extends PointerEvent {
+  PointerEnterEvent._(super.data) : super._();
+}
+
+class PointerExitEvent extends PointerEvent {
+  PointerExitEvent._(super.data) : super._();
+}
+
+class PointerHoverEvent extends PointerEvent {
+  PointerHoverEvent._(super.data) : super._();
+}
+
+/// Tracks a mouse over [child] in the Flutter host and the browser.
+/// Flutter honors [opaque] and [hitTestBehavior]. On the web the DOM
+/// determines which elements a pointer hits. Native views draw the child.
 class MouseRegion extends StatelessWidget {
   const MouseRegion({
     super.key,
@@ -1914,16 +1941,40 @@ class MouseRegion extends StatelessWidget {
     this.hitTestBehavior,
     this.child,
   });
-  final void Function(Object event)? onEnter;
-  final void Function(Object event)? onExit;
-  final void Function(Object event)? onHover;
+  final void Function(PointerEnterEvent event)? onEnter;
+  final void Function(PointerExitEvent event)? onExit;
+  final void Function(PointerHoverEvent event)? onHover;
   final MouseCursor cursor;
   final bool opaque;
   final Object? hitTestBehavior;
   final Widget? child;
 
   @override
-  Widget build(BuildContext context) => child ?? const SizedBox.shrink();
+  Widget build(BuildContext context) => child ?? const SizedBox.expand();
+
+  @override
+  WidgetNode _render(_Owner owner) {
+    final id = _idOf(key);
+    final bindings = EventBindings.required;
+    String bind(String action, void Function(Map<String, dynamic>) send) {
+      final event = bindings.allocate(key: id == null ? null : '$id.mouse.$action');
+      bindings.on(event, send);
+      return event;
+    }
+
+    return _withProps(UIBuilder.box(id: id, child: super._render(owner)), {
+      'mouseCursor': cursor._defer ? 'defer' : cursor.kind,
+      if (!opaque) 'mouseOpaque': false,
+      if (hitTestBehavior case final HitTestBehavior behavior)
+        'mouseHitTest': behavior.name,
+      if (onEnter case final callback?)
+        'mouseEnterEventId': bind('enter', (data) => callback(PointerEnterEvent._(data))),
+      if (onExit case final callback?)
+        'mouseExitEventId': bind('exit', (data) => callback(PointerExitEvent._(data))),
+      if (onHover case final callback?)
+        'mouseHoverEventId': bind('hover', (data) => callback(PointerHoverEvent._(data))),
+    });
+  }
 }
 
 /// A circle for a user: initials or an icon as [child], or a picture.
