@@ -2487,6 +2487,7 @@ class FlutterUIRenderer
         p['excludeSemantics'] == true) {
       box = Semantics(
         label: semanticLabel,
+        expanded: expanded,
         // Material names these hints for the resulting action.
         hint: expanded == true ? strings?.collapsedHint : strings?.expandedHint,
         onTapHint: disabled == true

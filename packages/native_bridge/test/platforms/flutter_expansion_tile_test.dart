@@ -28,6 +28,8 @@ void main() {
         isSemantics(
           label: 'Profiles\nPrivate',
           hint: open ? strings.collapsedHint : strings.expandedHint,
+          hasExpandedState: true,
+          isExpanded: open,
           hasTapAction: true,
           isEnabled: true,
         ),
@@ -64,7 +66,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester.getSemantics(find.text('Details')),
-      isSemantics(hint: 'Expanded', hasTapAction: false, isEnabled: false),
+      isSemantics(
+        hint: 'Expanded',
+        hasExpandedState: true,
+        isExpanded: true,
+        hasTapAction: false,
+        isEnabled: false,
+      ),
     );
     expect(find.text('Visible'), findsOneWidget);
   });
