@@ -8,6 +8,62 @@ class _Router extends RouterConfig {
 }
 
 void main() {
+  test(
+    'changing messenger keys preserves a pushed page and its state',
+    () async {
+      final first = GlobalKey<ScaffoldMessengerState>();
+      final second = GlobalKey<ScaffoldMessengerState>();
+      final key = ValueNotifier<GlobalKey<ScaffoldMessengerState>?>(first);
+      addTearDown(key.dispose);
+      late BuildContext home;
+      late StateSetter pageState;
+      late ScaffoldMessengerState messenger;
+      final ui = AppTester.widget(
+        ValueListenableBuilder<GlobalKey<ScaffoldMessengerState>?>(
+          valueListenable: key,
+          builder: (_, value, _) => MaterialApp(
+            scaffoldMessengerKey: value,
+            home: Builder(
+              builder: (context) {
+                home = context;
+                return const Text('Home');
+              },
+            ),
+          ),
+        ),
+      );
+      addTearDown(ui.app.unmount);
+      final navigator = Navigator.of(home);
+      navigator.push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => StatefulBuilder(
+            builder: (context, setState) {
+              pageState = setState;
+              messenger = ScaffoldMessenger.of(context);
+              return const Text('Details');
+            },
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      expect(ui.hasText('Details'), isTrue);
+      final original = pageState;
+      key.value = second;
+      expect(ui.hasText('Details'), isTrue);
+      expect(pageState, equals(original));
+      expect(messenger, same(second.currentState));
+      key.value = null;
+      expect(ui.hasText('Details'), isTrue);
+      expect(pageState, equals(original));
+      key.value = first;
+      expect(messenger, same(first.currentState));
+      expect(pageState, equals(original));
+      navigator.pop();
+      await pumpEventQueue();
+      expect(ui.hasText('Home'), isTrue);
+    },
+  );
+
   test('a service can replace a snackbar without a page context', () async {
     final key = GlobalKey<ScaffoldMessengerState>();
     final warnings = <String>[];

@@ -2542,6 +2542,8 @@ class MaterialApp extends StatefulWidget {
 }
 
 class _MaterialAppState extends State<MaterialApp> {
+  // Keep the navigation stack when the surrounding messenger key changes.
+  late final _defaultNavigatorKey = GlobalKey<NavigatorState>();
   late final _localRestoration = RestorationController();
   String get _scopeId => widget.restorationScopeId ?? 'app';
   RestorationController? get _restoration => widget.restorationController ??
@@ -2750,7 +2752,10 @@ class _MaterialAppState extends State<MaterialApp> {
     } else {
       first = widget.home ?? const SizedBox.shrink();
     }
-    final navigator = Navigator._(key: widget.navigatorKey, child: first);
+    final navigator = Navigator._(
+      key: widget.navigatorKey ?? _defaultNavigatorKey,
+      child: first,
+    );
     // The pages are what the screen is, so the direction in force around
     // them is the screen's - whether that is the locale's, below, or one the
     // app's `builder` put in between.
