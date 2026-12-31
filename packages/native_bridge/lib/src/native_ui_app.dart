@@ -35,6 +35,10 @@ import 'ui_renderer.dart';
 abstract class NativeUIApp {
   NativeUIRenderer? _renderer;
 
+  /// The current window title and opaque ARGB colour. A null value leaves
+  /// the enclosing host in charge of the title.
+  final applicationTitle = ValueNotifier<({String? title, int color})?>(null);
+
   /// Callbacks handed to builders during [build], kept across renders so a
   /// rebuild replaces behaviour without registering handlers again.
   final EventBindings _bindings = EventBindings();
@@ -248,6 +252,8 @@ abstract class NativeUIApp {
   /// dialog or sheet was taking, the stores it was [watch]ing, and anyone
   /// listening for render errors.
   void unmount() {
+    applicationTitle.value = null;
+    applicationTitle.dispose();
     _overlayBack.dispose();
     for (final entry in _watched.entries) {
       entry.key.removeListener(entry.value);

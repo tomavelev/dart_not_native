@@ -1722,7 +1722,7 @@ class ThemeData {
     CardThemeData? cardTheme,
     DividerThemeData? dividerTheme,
     VisualDensity? visualDensity,
-    Object? inputDecorationTheme,
+    InputDecorationTheme? inputDecorationTheme,
   }) {
     final scheme =
         colorScheme ??
@@ -1765,7 +1765,7 @@ class ThemeData {
       cardTheme: cardTheme ?? const CardThemeData(),
       dividerTheme: dividerTheme ?? const DividerThemeData(),
       visualDensity: visualDensity ?? VisualDensity.standard,
-      inputDecorationTheme: inputDecorationTheme,
+      inputDecorationTheme: inputDecorationTheme ?? const InputDecorationTheme(),
     );
   }
 
@@ -1880,10 +1880,8 @@ class ThemeData {
   /// Accepted for compatibility - see [VisualDensity].
   final VisualDensity visualDensity;
 
-  /// Accepted and kept, typed loosely because the facade has no
-  /// `InputDecorationTheme`: a text field is drawn by the platform, which has
-  /// its own idea of an outline.
-  final Object? inputDecorationTheme;
+  /// Decoration defaults for [TextField] and [TextFormField].
+  final InputDecorationTheme inputDecorationTheme;
 
   /// The [AppTheme] this was made from, when it was made from one.
   final AppTheme? _appTheme;
@@ -1943,7 +1941,7 @@ class ThemeData {
     CardThemeData? cardTheme,
     DividerThemeData? dividerTheme,
     VisualDensity? visualDensity,
-    Object? inputDecorationTheme,
+    InputDecorationTheme? inputDecorationTheme,
   }) => ThemeData._(
     platform: platform ?? this.platform,
     colorScheme: (colorScheme ?? this.colorScheme).copyWith(
@@ -2062,6 +2060,7 @@ class ThemeData {
       other.disabledColor == disabledColor &&
       other.hintColor == hintColor &&
       other.iconTheme == iconTheme &&
+      other.inputDecorationTheme == inputDecorationTheme &&
       other._appTheme == _appTheme &&
       other._appThemeDark == _appThemeDark &&
       _sameExtensions(other.extensions, extensions);
@@ -2090,6 +2089,7 @@ class ThemeData {
     disabledColor,
     hintColor,
     iconTheme,
+    inputDecorationTheme,
     _appTheme,
     _appThemeDark,
   );

@@ -755,6 +755,7 @@ class _Owner {
   /// [MaterialApp] handed its navigator - see [_screenDirection].
   TextDirection? _outerDirection;
   TextDirection? _appDirection;
+  ({String? title, int color})? _applicationTitle;
 
   /// The direction the screen as a whole is laid out in, which is the one
   /// thing about direction the renderers are told (`RootProps.textDirection`).
@@ -1505,6 +1506,7 @@ class _Owner {
     _router = null;
     _outerDirection = null;
     _appDirection = null;
+    _applicationTitle = null;
     final root = this.root._render(this);
     final overlays = <WidgetNode>[];
     for (final entry in List.of(_overlays)) {
@@ -1909,7 +1911,11 @@ class _WidgetHost extends NativeUIApp {
   }
 
   @override
-  WidgetNode build() => _owner.buildRoot();
+  WidgetNode build() {
+    final tree = _owner.buildRoot();
+    applicationTitle.value = _owner._applicationTitle;
+    return tree;
+  }
 
   @override
   void unmount() {

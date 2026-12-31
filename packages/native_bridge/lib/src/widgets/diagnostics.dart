@@ -46,9 +46,6 @@ bool _checkProperties(_Owner owner, Widget widget) {
       check('RefreshIndicator.backgroundColor', widget.backgroundColor);
       check('RefreshIndicator.strokeWidth', widget.strokeWidth, 2.5);
     case MaterialApp():
-      check('MaterialApp.title', widget.title);
-      check('MaterialApp.onGenerateTitle', widget.onGenerateTitle);
-      check('MaterialApp.color', widget.color);
       check(
         'MaterialApp.debugShowCheckedModeBanner',
         widget.debugShowCheckedModeBanner,

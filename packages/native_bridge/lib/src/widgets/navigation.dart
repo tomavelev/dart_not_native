@@ -2519,9 +2519,10 @@ class MaterialApp extends StatefulWidget {
   /// navigator.
   final TransitionBuilder? builder;
 
-  /// Accepted and not used: the window's title is `runApp(title:)`, which
-  /// the platform host needs before the first build.
+  /// The app switcher or browser tab title. Without a title the host
+  /// keeps its own (for example the one given to `runApp`).
   final String? title;
+  /// Generates the title under the resolved locale, overriding [title].
   final String Function(BuildContext context)? onGenerateTitle;
   final Color? color;
   final ThemeData? theme;
@@ -2767,6 +2768,23 @@ class _MaterialAppState extends State<MaterialApp> {
     if (wrap != null) {
       final inner = app;
       app = Builder(builder: (context) => wrap(context, inner));
+    }
+    // Resolve the title inside the app's theme and localizations, including
+    // when the app builder replaces its navigator with a custom shell.
+    if (widget.title != null ||
+        widget.onGenerateTitle != null ||
+        widget.color != null) {
+      final child = app;
+      app = _NodeWidget((owner) {
+        if (owner._hidden == 0 && owner._applicationTitle == null) {
+          final color = widget.color ?? _themeOf(owner).primaryColor;
+          owner._applicationTitle = (
+            title: widget.onGenerateTitle?.call(owner._context()) ?? widget.title,
+            color: color.toARGB32() | 0xff000000,
+          );
+        }
+        return child._render(owner);
+      });
     }
     final messengerKey = widget.scaffoldMessengerKey;
     if (messengerKey != null) {

@@ -1,9 +1,9 @@
 /// Tests for the one-call bootstrap.
 library;
 
-import 'package:dart_not_native/core.dart';
 import 'package:dart_not_native/platforms/system_back_channel.dart';
 import 'package:dart_not_native/run_app.dart';
+import 'package:dart_not_native/widgets.dart' as d;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -118,6 +118,36 @@ void main() {
   });
 
   group('native views', () {
+    testWidgets('a native app publishes its title after the host starts', (
+      tester,
+    ) async {
+      final methods = installRenderer(available: true);
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final labels = <String>[];
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'SystemChrome.setApplicationSwitcherDescription') {
+          labels.add(call.arguments['label'] as String);
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      final app = d.hostApp(
+        const d.MaterialApp(title: 'Native title', home: d.Text('Native body')),
+      );
+      addTearDown(app.unmount);
+      await runNativeApp(
+        app,
+        title: 'Host',
+        nativeViews: true,
+        systemBack: false,
+      );
+      await tester.pumpAndSettle();
+      expect(methods, contains('render'));
+      expect(labels.last, 'Native title');
+    });
+
     testWidgets('renders through the platform when it is available', (
       tester,
     ) async {

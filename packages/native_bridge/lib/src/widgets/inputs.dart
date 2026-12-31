@@ -413,6 +413,38 @@ class UnderlineInputBorder extends InputBorder {
   final BorderRadius borderRadius;
 }
 
+/// App-wide defaults for the decoration properties drawn by text fields.
+/// Set these on [ThemeData.inputDecorationTheme]. A field's own values win.
+class InputDecorationTheme {
+  const InputDecorationTheme({
+    this.border,
+    this.enabledBorder,
+    this.focusedBorder,
+    this.errorBorder,
+    this.disabledBorder,
+    this.filled,
+    this.fillColor,
+    this.contentPadding,
+    this.hintStyle,
+    this.labelStyle,
+    this.helperStyle,
+  });
+
+  final InputBorder? border;
+  final InputBorder? enabledBorder;
+  final InputBorder? focusedBorder;
+  final InputBorder? errorBorder;
+  final InputBorder? disabledBorder;
+  final bool? filled;
+  final Color? fillColor;
+  final EdgeInsetsGeometry? contentPadding;
+  final TextStyle? hintStyle;
+  final TextStyle? labelStyle;
+  final TextStyle? helperStyle;
+}
+
+typedef InputDecorationThemeData = InputDecorationTheme;
+
 /// What surrounds the text of a field: its label, hint, helper and error, and
 /// an icon at either end.
 ///
@@ -712,16 +744,23 @@ class TextField extends Widget {
   Map<String, dynamic> _look(_Owner owner) {
     final style = this.style;
     final decoration = this.decoration;
-    // The border a field has at rest; the ones for the other states are the
-    // renderer's own.
-    final border = decoration?.enabledBorder ?? decoration?.border;
+    final defaults = decoration == null
+        ? null
+        : _themeOf(owner).inputDecorationTheme;
+    // Resolve each property before choosing the resting border.
+    final border =
+        decoration?.enabledBorder ??
+        defaults?.enabledBorder ??
+        decoration?.border ??
+        defaults?.border;
     final side = border?.borderSide;
     // A side nobody chose is Flutter's placeholder - black, one wide - which
     // a theme replaces there and a renderer replaces here.
     bool picked(BorderSide? side) =>
         side != null && side != const BorderSide() && side != BorderSide.none;
     final chosen = picked(side);
-    final padding = decoration?.contentPadding?._resolved._ltrb;
+    final padding =
+        (decoration?.contentPadding ?? defaults?.contentPadding)?._resolved._ltrb;
     // What a state's outline changes: its colour and width, where chosen.
     Map<String, dynamic> state(String name, InputBorder? border) {
       final side = border?.borderSide;
@@ -748,9 +787,10 @@ class TextField extends Widget {
       'fontWeight': ?style?.fontWeight?.value,
       // Filled, in the colour given or a faint wash of what is written on
       // the surface, which is Material's.
-      if (decoration?.filled == true)
+      if (decoration?.filled ?? defaults?.filled ?? false)
         'fillColor':
-            (decoration!.fillColor ??
+            (decoration?.fillColor ??
+                    defaults?.fillColor ??
                     _themeOf(owner).colorScheme.onSurface.withOpacity(0.06))
                 ._hex,
       if (border != null)
@@ -763,13 +803,16 @@ class TextField extends Widget {
       if (chosen) 'borderWidth': side!.width,
       if (border is OutlineInputBorder)
         'borderRadius': border.borderRadius.topLeft.x,
-      ...state('focused', decoration?.focusedBorder),
-      ...state('error', decoration?.errorBorder),
-      ...state('disabled', decoration?.disabledBorder),
+      ...state('focused', decoration?.focusedBorder ?? defaults?.focusedBorder),
+      ...state('error', decoration?.errorBorder ?? defaults?.errorBorder),
+      ...state(
+        'disabled',
+        decoration?.disabledBorder ?? defaults?.disabledBorder,
+      ),
       'contentPadding': ?padding,
-      'hintStyle': ?text(decoration?.hintStyle),
-      'labelStyle': ?text(decoration?.labelStyle),
-      'helperStyle': ?text(decoration?.helperStyle),
+      'hintStyle': ?text(decoration?.hintStyle ?? defaults?.hintStyle),
+      'labelStyle': ?text(decoration?.labelStyle ?? defaults?.labelStyle),
+      'helperStyle': ?text(decoration?.helperStyle ?? defaults?.helperStyle),
     };
   }
 
@@ -1355,7 +1398,7 @@ class _TextFormFieldState extends FormFieldState<String> {
   Widget buildField(BuildContext context) {
     final field = _field;
     assert(_checkProperties(_ownerOf(context), field));
-    final decoration = field.decoration ?? const InputDecoration();
+    final decoration = field.decoration;
     return TextField(
       key: field.key is ValueKey ? field.key : null,
       controller: _controller,
@@ -1363,7 +1406,9 @@ class _TextFormFieldState extends FormFieldState<String> {
       focusNode: field.focusNode,
       decoration: errorText == null
           ? decoration
-          : decoration.copyWith(errorText: errorText),
+          : (decoration ?? const InputDecoration()).copyWith(
+              errorText: errorText,
+            ),
       keyboardType: field.keyboardType,
       textInputAction: field.textInputAction,
       textCapitalization: field.textCapitalization,

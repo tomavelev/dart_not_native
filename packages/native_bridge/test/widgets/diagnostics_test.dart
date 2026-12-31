@@ -15,7 +15,13 @@ void main() {
   }
 
   test('default and supported properties stay quiet', () {
-    mount(const MaterialApp(home: TextField(cursorColor: Color(0xff001122))));
+    mount(
+      const MaterialApp(
+        title: 'App',
+        color: Color(0xff001122),
+        home: TextField(cursorColor: Color(0xff001122)),
+      ),
+    );
     mount(const TextField(autocorrect: false, enableSuggestions: false));
     mount(TextFormField(autocorrect: false, enableSuggestions: false));
     expect(warnings, isEmpty);
@@ -24,6 +30,7 @@ void main() {
   test('warns once per property per host without recording values', () {
     const screen = MaterialApp(
       title: 'private value',
+      debugShowCheckedModeBanner: false,
       home: Column(
         children: [TextField(cursorWidth: 4), TextField(cursorWidth: 6)],
       ),
@@ -31,7 +38,7 @@ void main() {
     mount(screen);
     expect(warnings, hasLength(2));
     expect(warnings.join(), contains('TextField.cursorWidth'));
-    expect(warnings.join(), contains('MaterialApp.title'));
+    expect(warnings.join(), contains('MaterialApp.debugShowCheckedModeBanner'));
     expect(warnings.join(), isNot(contains('private value')));
     mount(screen);
     expect(warnings, hasLength(4));

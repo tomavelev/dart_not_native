@@ -58,6 +58,10 @@ Future<void> runWebApp(
   await _loadStylesheets(chosen.stylesheets);
   await _loadFonts();
   final root = web.document.getElementById(rootId) ?? web.document.body!;
+  final hostTitle = web.document.title;
+  app.applicationTitle.addListener(() {
+    web.document.title = app.applicationTitle.value?.title ?? hostTitle;
+  });
   app.mount(
     WebUIRenderer(
       root: root,

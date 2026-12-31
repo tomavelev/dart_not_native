@@ -36,6 +36,7 @@ import '../src/render_error.dart';
 import 'flutter_frame_probe.dart';
 import 'material_glyphs.dart';
 import '../src/ui_renderer.dart';
+import '../src/hosted_app_title.dart';
 import '../src/native_ui_app.dart';
 
 /// Flutter implementation of [NativeUIRenderer].
@@ -4793,11 +4794,14 @@ class NativeUIAppHostState extends State<NativeUIAppHost>
         widget.app.handleModalBack();
       }
     },
-    child: _HostViewport(
-      key: ObjectKey(renderer),
-      media: MediaQuery.of(context),
-      onLayout: _reportViewport,
-      child: renderer.build(context),
+    child: HostedAppTitle(
+      app: widget.app,
+      child: _HostViewport(
+        key: ObjectKey(renderer),
+        media: MediaQuery.of(context),
+        onLayout: _reportViewport,
+        child: renderer.build(context),
+      ),
     ),
   );
 }
