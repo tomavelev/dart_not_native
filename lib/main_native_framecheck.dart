@@ -1,7 +1,7 @@
 /// Measures how smoothly the 10,000-row inbox scrolls, natively.
 ///
-/// `TODO.md` §1.4 asks whether that list holds the display's refresh rate on a
-/// device. The benchmarks in `test/benchmark` cannot answer it - they measure
+/// Does the list hold the display refresh rate on a device?
+/// The benchmarks in `test/benchmark` cannot answer it - they measure
 /// Dart-side tree work, not what the platform put on screen - so this runs the
 /// real app and asks the renderer's own [FrameProbe].
 ///

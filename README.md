@@ -44,13 +44,12 @@ Flutter app), which is the renderer the test suite covers most heavily.
 
 ## Status
 
-In one paragraph: **web and the Flutter renderer are tested; Android is run on
-a phone and an emulator, including three production apps and Emotional Tracker; the iOS
-renderer as it stands draws the examples on a simulator and has had none of
-the three earlier apps on it. Emotional Tracker opened on an iPhone simulator. Nothing is on pub.dev.**
-[TODO.md](TODO.md) and [the changelog](packages/native_bridge/CHANGELOG.md)
-carry the detail, and this list is kept short so it does not drift out of step
-with them.
+Web and Flutter have automated coverage. Android has run on a phone and
+an emulator, including walkthroughs of three migrated apps on the emulator.
+The iOS simulator has run the examples and opened Emotional Tracker.
+See the [iOS verification issues](https://github.com/tomavelev/dart_not_native/issues?q=is%3Aissue+label%3Aios+label%3Atesting)
+for the remaining checks and the [changelog](packages/native_bridge/CHANGELOG.md)
+for changes. The framework is available from GitHub.
 
 ### Today
 - **One screen, four renderers** - Android Views, UIKit views, real DOM, or
@@ -373,7 +372,7 @@ its own package, designed against something real rather than in advance.
 | Document | Purpose |
 |----------|---------|
 | **[INTEGRATION.md](INTEGRATION.md)** | Adding the framework to an app; **§8 is the migration guide for an existing Flutter app** |
-| **[TODO.md](TODO.md)** | What is left before this is production ready, with the evidence behind each status |
+| **[Roadmap](https://github.com/users/tomavelev/projects/1/views/2)** | [Issues](https://github.com/tomavelev/dart_not_native/issues), release planning and [how to contribute](CONTRIBUTING.md) |
 | **[packages/native_bridge/CHANGELOG.md](packages/native_bridge/CHANGELOG.md)** | What changed, including what broke |
 | **[packages/native_bridge/API_REFERENCE.md](packages/native_bridge/API_REFERENCE.md)** | Entry points, theming, the node vocabulary, the widget layer by family, router, bloc, storage, i18n, plugins |
 | **[COMPONENTS_SHOWCASE.md](COMPONENTS_SHOWCASE.md)** | The widgets most screens use, with examples |
@@ -458,16 +457,14 @@ separate from the renderers, optional, and documented in
 
 ## Roadmap
 
-- ✅ Four renderers over one tree; native views patched, not rebuilt
-- ✅ A Flutter-shaped widget layer, with go_router, flutter_bloc and Riverpod support
-- ✅ Three production apps and the Emotional Tracker migration branch run on an Android emulator
-- ✅ Storage, including secure storage on web with key rotation
-- ⏳ iOS: compile the current Swift, then run it
-- ⏳ Explicit animation (`AnimationController`) and page transitions an app designs
-- ⏳ Publishing to pub.dev; CI for apps that consume the framework
-- ⏳ Offline-first sync, as a package of its own
+Use the [board](https://github.com/users/tomavelev/projects/1/views/2) to find ready work or follow an issue through review.
+Browse [release planning](https://github.com/users/tomavelev/projects/1/views/3), [platform parity](https://github.com/users/tomavelev/projects/1/views/4) or
+[open bugs](https://github.com/users/tomavelev/projects/1/views/5).
 
-What is left, in order and with the reasoning, is [TODO.md](TODO.md).
+[Open an issue](https://github.com/tomavelev/dart_not_native/issues/new) to report a problem or propose a change.
+[Contributing](CONTRIBUTING.md) explains how to pick up work, verify a fix
+and link a pull request. The [original TODO](docs/history/TODO.md) preserves
+earlier device results and implementation notes.
 
 ---
 

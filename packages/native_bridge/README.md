@@ -35,10 +35,10 @@ web there is no Flutter engine at all.
 | Web (`WebUIRenderer`, dart2js) | covered by the browser test suite and markup goldens |
 | Flutter (`FlutterUIRenderer`) | covered by widget tests; paints every node type |
 | Android (`NativeUIRenderer.kt`) | compiles and runs: a physical phone for the original vocabulary, a Pixel 8 emulator (API 35) for three migrated production apps |
-| iOS (`NativeUIRenderer.swift`) | the earlier vocabulary ran on a simulator and an iPad. **The Swift added since - twelve node types, right-to-left, the image cache, the `FlutterSlot` hole - compiles in CI and drew the examples on a simulator on 2026-10-09; nobody has looked at it beyond that** |
+| iOS (`NativeUIRenderer.swift`) | Earlier examples ran on an iPad. The simulator has exercised the gallery and opened Emotional Tracker. See [iOS coverage](https://github.com/tomavelev/dart_not_native/issues?q=is%3Aissue+label%3Aios+label%3Atesting). |
 
-Not on pub.dev. `CHANGELOG.md` has what changed and its **Known limits**; the
-repository's `TODO.md` has what is open, with the evidence behind each status.
+The package is available from GitHub. See [the changelog](CHANGELOG.md)
+for changes and [the roadmap](https://github.com/users/tomavelev/projects/1/views/2) for work in progress.
 
 ## Installation
 

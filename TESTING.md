@@ -178,11 +178,10 @@ time, and finds the device itself. On Android it also sets `svc power stayon
 true`, because a phone that sleeps mid-run produces black screenshots and dead
 first taps that look exactly like render bugs.
 
-What it covers has fallen behind what the renderers draw. The integration
-lane's "one of every node type" tree and the Maestro flows were written for
-the vocabulary as of 2026-09-24; the twelve node types added since are in
-neither, except where an example app reaches one through the widget layer
-(`TODO.md` §6.3). And `device_check.sh ios` needs the Swift to compile first.
+The native integration suite exercises the node vocabulary, including the
+pickers and a Flutter widget behind a slot. The gallery flows drive controls
+on both platforms. See the [verification issues](https://github.com/tomavelev/dart_not_native/issues?q=is%3Aissue+label%3Atesting)
+for remaining device checks and where to report results.
 
 **Run it after a change to the Kotlin or Swift renderers, and before a
 release.** That is not a suggestion to be polite about: the flows are the only
@@ -370,22 +369,10 @@ underneath that would fight it.
 
 ## Counting the tests
 
-TODO.md's "What is already solid" quotes how many tests there are.
-`tool/count_tests.sh` measures that rather than trusting anyone to remember:
-
-```bash
-tool/count_tests.sh            # print the three numbers
-tool/count_tests.sh --write    # and put them into TODO.md
-```
-
-It runs all three suites, so it takes a minute, and it refuses to write if one
-of them is red. Run it when you have added or removed tests - the number went
-stale twice in one day while it was typed by hand.
-
-The docs test below deliberately does not check these numbers: it would have
-to run the suites from inside a suite. This is the seam where the
-documentation still depends on someone doing something, and it is the only one
-left.
+Run `tool/count_tests.sh` to print the counts for the example app, bridge,
+Chrome DOM tests and bloc companion. It runs those four suites and exits
+on failure. Record counts on the relevant GitHub issue or PR when useful.
+The historical backlog stays unchanged.
 
 ## Docs against the code
 

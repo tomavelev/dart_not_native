@@ -2,9 +2,8 @@
 ///
 /// The benchmarks in `test/benchmark` measure the Dart side - how long a tree
 /// takes to build and reconcile - which is the part that runs anywhere. What
-/// they cannot answer is the question `TODO.md` §1.4 asks: does a 10,000-row
-/// list scroll at the display's refresh rate on a real device? Only the thing
-/// doing the drawing knows that, so each renderer reports its own frame
+/// they cannot tell us is whether a 10,000-row list scrolls at the display's
+/// refresh rate on a real device. Each renderer reports its own frame
 /// intervals and [FrameStats] does the arithmetic.
 ///
 /// A probe is off until it is started, and costs nothing until then.

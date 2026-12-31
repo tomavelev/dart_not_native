@@ -1026,9 +1026,9 @@ class UIBuilder {
   /// lays out raster tiles from [tileUrl] - OpenStreetMap's by default, which
   /// is free, asks for attribution (the renderer draws it) and asks that heavy
   /// use go elsewhere, so a shipped app should point [tileUrl] at its own tile
-  /// source. Android and the Flutter host draw a placeholder: the Maps SDK
-  /// needs a dependency *and* an API key, which is a decision for the app
-  /// rather than the framework (see TODO.md §2.2).
+  /// source. Android and the Flutter host draw a placeholder
+  /// for this raw node. The MapView widget supports the optional
+  /// dart_not_native_maps adapter on those hosts.
   ///
   /// [zoom] is the slippy-map scale every web map uses - 0 is the world, 15 a
   /// neighbourhood, 18 a building - and iOS converts it to a region.
@@ -1086,9 +1086,9 @@ class UIBuilder {
   /// A live camera preview.
   ///
   /// Drawn where a camera costs nothing but a permission: `AVCapture` on iOS
-  /// and `getUserMedia` on web. Android needs the CameraX dependency and the
-  /// Flutter host the `camera` plugin, so both draw a placeholder (TODO.md
-  /// §2.2).
+  /// and `getUserMedia` on web. Android and the Flutter host show
+  /// a placeholder for this raw node. The CameraPreview widget supports
+  /// the optional dart_not_native_camera adapter on those hosts.
   ///
   /// The app still has to ask for the permission in its own manifest: an iOS
   /// app needs `NSCameraUsageDescription` in Info.plist or the system kills it

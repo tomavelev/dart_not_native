@@ -167,7 +167,7 @@ Rules of the road:
 - Anything platform-specific (storage, HTTP, camera…) is the pub.dev package
   for it, used directly on mobile; on web, where no Flutter plugin compiles,
   it sits behind a conditional import (§8.7). The framework does not wrap
-  device services - see "Device services" in `TODO.md`.
+  device services - see the [device service examples](docs/history/TODO.md#device-services).
 
 ### The protocol underneath
 
@@ -521,23 +521,15 @@ app running on the renderer, so plugins work under `FlutterFragmentActivity`.
 Remote images loaded in list rows. An AdMob test banner showed through a
 `FlutterSlot` (§8.6).
 
-What was not: that pass was an emulator, by hand - the new nodes have not been
-on a physical phone, and the Maestro flows and the integration lane predate
-them. Since 2026-10-13 the date and time pickers, `dnn:key` hardware keys and
-what the image disk cache does offline and at expiry have been seen on an iOS
-simulator and an Android emulator; how pull-to-refresh feels under a finger
-and the `disabled` drawing of checkable controls have not.
+The native gallery flows now exercise the controls, and the integration tests
+include the new node types and a Flutter widget behind a slot. Follow the
+[Android hardware checks](https://github.com/tomavelev/dart_not_native/issues/54) for physical-device coverage.
 
-**iOS.** The renderer that ran - five Maestro flows on a simulator, the app on
-a physical iPad, six example apps looked at by hand - is the one from before
-this work. **Everything added since is Swift that has been written and never
-compiled**: the twelve new node types, the extended props on the old ones,
-right-to-left, the decoded-image cache, the `FlutterSlot` hole and its
-rectangle reports, scroll reporting, and sending the build number back with
-each event (the fix for a callback id landing on the wrong row - running on
-Android, text on iOS). It may not build as it stands. The
-first job on a Mac is `flutter build ios --simulator`,
-then `tool/device_check.sh ios`; `TODO.md` §6.1 lists where to look first.
+**iOS.** The Swift renderer has run on a simulator, including the gallery,
+pickers and scroll checks. For local verification, follow [Testing](TESTING.md)
+and run `tool/device_check.sh ios`. The [three migrated apps](https://github.com/tomavelev/dart_not_native/issues/51)
+and [Emotional Tracker](https://github.com/tomavelev/dart_not_native/issues/52) have separate walkthroughs so that each
+records the framework revision and the screens exercised.
 
 If you would rather have the tree painted by Flutter - the renderer with the
 most test coverage, and the one that needs no native code at all - that is
