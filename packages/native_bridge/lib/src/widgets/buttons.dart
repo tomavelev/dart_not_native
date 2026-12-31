@@ -837,6 +837,7 @@ class IconButton extends Widget {
         color: (tint ?? shown.color ?? owner._inherited<IconTheme>()?.data.color)
             ?._hex,
         size: iconSize ?? shown.size,
+        selected: isSelected,
         disabled: pressed == null,
         id: id,
       );

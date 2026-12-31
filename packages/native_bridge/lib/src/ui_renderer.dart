@@ -556,6 +556,7 @@ class UIBuilder {
     String? color,
     double? size,
     bool disabled = false,
+    bool? selected,
     String? id,
   }) {
     if (!(disabled && eventId == null && onPressed == null)) {
@@ -572,6 +573,7 @@ class UIBuilder {
         if (color != null) 'color': color,
         if (size != null) 'size': size,
         'tooltip': tooltip,
+        'selected': ?selected,
         if (data != null) 'data': data,
         if (id != null) 'id': id,
       },
