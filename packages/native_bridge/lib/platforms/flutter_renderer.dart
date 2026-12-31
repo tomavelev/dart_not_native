@@ -3472,7 +3472,10 @@ class _NodeTextFieldState extends State<_NodeTextField> {
         hintText: FlutterUIRenderer._optString(p['hint'] ?? p['placeholder']),
         labelText: floating ? label : null,
         errorText: FlutterUIRenderer._optString(p['error']),
-        errorMaxLines: FlutterUIRenderer._double(p['errorMaxLines'])?.toInt(),
+        errorMaxLines: switch (FlutterUIRenderer._double(p['errorMaxLines'])) {
+          final lines? when lines.isFinite && lines >= 1 => lines.toInt(),
+          _ => null,
+        },
         helperText: FlutterUIRenderer._optString(p['helper']),
         prefixIcon: _glyph(p['prefixIcon']),
         suffixIcon: switch (_glyph(p['suffixIcon'])) {

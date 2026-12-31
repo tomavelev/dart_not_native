@@ -64,4 +64,18 @@ void main() {
     expect(field.textInputAction, TextInputAction.done);
     expect(field.decoration!.errorMaxLines, isNull);
   });
+
+  testWidgets('a nonpositive error line limit falls back to the default', (
+    tester,
+  ) async {
+    await showField(
+      tester,
+      const d.TextField(
+        decoration: d.InputDecoration(errorText: 'Required', errorMaxLines: 0),
+      ),
+    );
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.decoration!.errorMaxLines, isNull);
+    expect(find.text('Required'), findsOneWidget);
+  });
 }
