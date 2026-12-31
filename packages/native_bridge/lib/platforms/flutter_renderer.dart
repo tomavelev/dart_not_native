@@ -1666,48 +1666,60 @@ class FlutterUIRenderer
     List<WidgetNode> children,
     BuildContext context,
   ) {
+    // widgets.Card already applies its own margin. Its single child should
+    // receive the card's constraints without an intervening title column.
+    final body = _over(p['backgroundColor'], children, context);
+    final direct = p['directChild'] == true && body.length == 1;
     final title = _optString(p['title']);
-    final content = Padding(
-      padding: EdgeInsets.all(_double(p['padding']) ?? 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (title != null) ...[
-            Text(
-              title,
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: _textOnCard(p),
-              ),
+    final content = direct
+        ? body.single
+        : Padding(
+            padding: EdgeInsets.all(_double(p['padding']) ?? 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (title != null) ...[
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: _textOnCard(p),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                ...body,
+              ],
             ),
-            const SizedBox(height: 8),
-          ],
-          ..._over(p['backgroundColor'], children, context),
-        ],
-      ),
-    );
+          );
 
     // Every variant draws the colour the app stated; only what it does
     // *besides* the fill - a border, a shadow - is the variant's.
     final fill = _color(p['backgroundColor']) ?? _surfaceVariantColor;
-    return switch (_string(p['variant'], 'elevated')) {
-      'outlined' => Card(
-        elevation: 0,
-        color: fill,
-        shape: RoundedRectangleBorder(
-          side: BorderSide(color: _dividerColor),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: content,
-      ),
-      'filled' => Card(elevation: 0, color: fill, child: content),
-      _ => Card(
-        elevation: _double(p['elevation']) ?? 2,
-        color: fill,
-        child: content,
-      ),
-    };
+    final variant = _string(p['variant'], 'elevated');
+    return Card(
+      margin: direct ? EdgeInsets.zero : null,
+      clipBehavior: switch (p['clipBehavior']) {
+        'hardEdge' => Clip.hardEdge,
+        'antiAlias' => Clip.antiAlias,
+        'antiAliasWithSaveLayer' => Clip.antiAliasWithSaveLayer,
+        'none' => Clip.none,
+        _ => null,
+      },
+      elevation: switch (variant) {
+        'outlined' || 'filled' => 0,
+        _ => _double(p['elevation']) ?? 2,
+      },
+      color: fill,
+      shape: variant == 'outlined'
+          ? RoundedRectangleBorder(
+              side: BorderSide(color: _dividerColor),
+              borderRadius: BorderRadius.circular(8),
+            )
+          : null,
+      child: content,
+    );
   }
 
   /// What the Flutter target shows where a web page would be.

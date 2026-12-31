@@ -2087,12 +2087,21 @@ class Card extends Widget {
       card = shadow == null ? node : _withProps(node, {'shadow': shadow});
     } else {
       // Flutter's card adds no padding of its own, and neither does this.
-      final content = _passOn(owner, this, child ?? const SizedBox(), 'content');
-      card = switch (_variant) {
+      final content = _passOn(
+        owner,
+        this,
+        child ?? const SizedBox(),
+        'content',
+      );
+      final variant = switch (_variant) {
         'outlined' => DSCard.outlined(content: content, padding: 0),
         'filled' => DSCard.filled(content: content, padding: 0),
         _ => DSCard.elevated(content: content, padding: 0),
       };
+      card = _withProps(variant, {
+        'directChild': true,
+        if (clipBehavior != null) 'clipBehavior': clipBehavior!.name,
+      });
     }
     if (outside.left == 0 &&
         outside.top == 0 &&
