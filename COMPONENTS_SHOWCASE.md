@@ -167,6 +167,29 @@ void onDisconnected() {
 }
 ```
 
+## App title and field defaults
+
+`MaterialApp` and `MaterialApp.router` use `title` for the application switcher
+and browser tab. Use `onGenerateTitle` for a title that follows the resolved
+locale. It takes precedence over `title`. Without either, the host keeps its
+own title.
+
+```dart
+MaterialApp(
+  title: 'Notes',
+  theme: ThemeData(
+    inputDecorationTheme: const InputDecorationTheme(
+      border: OutlineInputBorder(),
+    ),
+  ),
+  home: const Scaffold(body: TextField()),
+)
+```
+
+`TextField` and `TextFormField` inherit borders, fill, padding, and hint,
+label and helper styles from the nearest theme. A local decoration overrides
+individual properties. Set `decoration: null` to skip the defaults.
+
 ## Theme and value types
 
 `ThemeData` (with `ColorScheme.fromSeed` and `TextTheme`), read with

@@ -12,6 +12,7 @@ import '../../platforms/ios_renderer.dart';
 import '../../platforms/system_back_channel.dart';
 import '../../routing/navigation_app.dart';
 import '../app_theme.dart';
+import '../hosted_app_title.dart';
 import '../native_ui_app.dart';
 import '../ui_renderer.dart';
 
@@ -60,7 +61,7 @@ Future<void> runNativeApp(
         theme: theme ?? _materialTheme(appTheme, Brightness.light),
         darkTheme: _materialTheme(appTheme.dark, Brightness.dark),
         themeMode: _themeMode(appTheme),
-        home: _NativeViewsHost(app: app),
+        home: HostedAppTitle(app: app, child: _NativeViewsHost(app: app)),
       ),
     );
     return;

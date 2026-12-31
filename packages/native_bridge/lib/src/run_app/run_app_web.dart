@@ -1,6 +1,8 @@
 /// Web implementation of [runNativeApp]: DOM plus a Material CSS kit.
 library;
 
+import 'package:web/web.dart' as web;
+
 import '../../web.dart';
 
 // Deliberately not re-exported: the analyzer resolves this conditional export
@@ -10,9 +12,8 @@ import '../../web.dart';
 
 /// Mounts [app] on the web DOM renderer.
 ///
-/// [nativeViews] and [title] are accepted so one call site compiles for every
-/// target; on web the DOM *is* the native UI, and the tab title comes from the
-/// page shell, so neither changes anything here. [theme] is the Flutter host's
+/// [title] supplies the initial tab title until a MaterialApp sets its own.
+/// On web the DOM is the native UI. [theme] is the Flutter host's
 /// `ThemeData` and means nothing to the DOM, which is styled by [kit] and
 /// [appTheme]; it is accepted for the same reason.
 ///
@@ -44,6 +45,7 @@ Future<void> runNativeApp(
   // `MaterialApp(routes:)` reaches for the history as it starts.
   if (!systemBack) HistoryAdapter.platform ??= const NoHistoryAdapter();
 
+  if (title.isNotEmpty) web.document.title = title;
   await runWebApp(app, kit: kit, rootId: rootId, theme: appTheme);
 
   if (systemBack && routed is NavigationHost) {
