@@ -2994,13 +2994,7 @@ class AppBar extends Widget implements PreferredSizeWidget {
       owner.popOverlay();
       return;
     }
-    if (owner._refusePop()) return;
-    for (final navigator in owner._navigators.reversed) {
-      if (navigator._popRoute(null)) return;
-    }
-    final router = owner._router;
-    if (router != null && router.canPop()) return router.pop();
-    owner.routerNav?.goBack();
+    owner._popPage();
   }
 
   @override

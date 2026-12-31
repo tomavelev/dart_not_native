@@ -1808,11 +1808,21 @@ class _Owner {
     // An open dialog or sheet takes the gesture itself.
     if (_overlays.isNotEmpty) return false;
     for (final navigator in _navigators.reversed) {
-      if (navigator._routes.isEmpty) continue;
-      navigator._popRoute(null);
-      return true;
+      if (navigator._popRoute(null)) return true;
     }
     return false;
+  }
+
+  /// Page-level Back for an app bar or an enclosing host. Platform handlers
+  /// dispatch the guard, navigator and routers separately.
+  bool _popPage() {
+    if (_refusePop() || _handleBack()) return true;
+    final router = _router;
+    if (router != null && router.canPop()) {
+      router.pop();
+      return true;
+    }
+    return routerNav?.goBack() ?? false;
   }
 
   WidgetNode _renderStateful(StatefulWidget widget) {
@@ -1905,6 +1915,17 @@ class _WidgetHost extends NativeUIApp {
     );
   }
   late final _Owner _owner;
+
+  @override
+  bool get canHandleHostBack =>
+      isMounted &&
+      (super.canHandleHostBack ||
+          _owner._popBlocked ||
+          _owner._navigators.any((navigator) => navigator.canPop()));
+
+  @override
+  bool handleHostBack() =>
+      isMounted && (super.handleHostBack() || _owner._popPage());
 
   @override
   void init() {
