@@ -13,6 +13,7 @@ on:
       - 'packages/native_bridge/lib/**'
       - 'packages/native_bridge/pubspec.yaml'
       - 'android/**'
+      - 'tool/verify_builtin_kotlin.sh'
       - 'lib/**'
       - 'integration_test/**'
       - 'maestro/native/**'
@@ -24,6 +25,7 @@ on:
       - 'packages/native_bridge/lib/**'
       - 'packages/native_bridge/pubspec.yaml'
       - 'android/**'
+      - 'tool/verify_builtin_kotlin.sh'
       - 'lib/**'
       - 'integration_test/**'
       - 'maestro/native/**'
@@ -62,5 +64,7 @@ jobs:
       - run: flutter pub get
       # Compiles the Kotlin renderer and every plugin's Android half — the lane
       # that would have caught the BackgroundTasksPlugin and SwitchCompat breaks.
-      - name: Build debug APK
+      - name: Build AGP 8 example
         run: flutter build apk --debug
+      - name: Verify AGP 9 built-in Kotlin
+        run: ./tool/verify_builtin_kotlin.sh

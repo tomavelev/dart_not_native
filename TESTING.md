@@ -37,8 +37,9 @@ allows future changes to the script and tests to execute with that access.
 Run `./tool/verify_builtin_kotlin.sh` with Flutter 3.47 or newer, an
 AGP 9 Android template and an Android SDK. It creates a temporary Flutter
 app, adds the bridge from this checkout, enables built-in Kotlin and builds
-a debug APK. It checks that the plugin class compiled and removes the test
-project on exit. The root example still covers the AGP 8 build.
+a debug APK. The probe checks the actual AGP version, the effective Gradle
+property and the compiled plugin class. It removes the temporary project on
+exit. The Android CI job runs both this probe and the AGP 8 root example.
 
 ## Test layers
 

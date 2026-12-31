@@ -42,6 +42,10 @@ repository's `TODO.md` has what is open, with the evidence behind each status.
 
 ## Installation
 
+All platforms require Flutter 3.44 or later and Dart 3.12 or later.
+Android hosts using built-in Kotlin require Flutter 3.47 or later and
+Android Gradle Plugin 9 or later.
+
 ```yaml
 dependencies:
   dart_not_native:
