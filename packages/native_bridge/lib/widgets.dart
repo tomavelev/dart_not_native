@@ -403,6 +403,11 @@ class _Context implements BuildContext {
   bool get mounted {
     if (!_owner._alive) return false;
     for (var scope = _scope; scope != null; scope = scope.parent) {
+      // A modal builder has a lifetime of its own even if the nearest
+      // state belongs to the page that opened it.
+      if (scope.inherited case _RouteScope(route: _OverlayRoute route)) {
+        return route.isActive;
+      }
       final state = scope.state;
       if (state != null) return state.mounted;
     }
@@ -1201,6 +1206,9 @@ class _Owner {
   /// asking a screen that is gone to rebuild.
   void _dispose() {
     _alive = false;
+    while (_overlays.isNotEmpty) {
+      _overlays.removeLast().complete(null);
+    }
     _dragging.clear();
     _dragData.clear();
     _dropped.clear();
@@ -1614,9 +1622,8 @@ class _Owner {
   }
 
   void _dismiss(_OverlayEntry entry, Object? result) {
-    if (_overlays.remove(entry) && !entry.completer.isCompleted) {
-      entry.completer.complete(result);
-    }
+    if (!_overlays.remove(entry)) return;
+    entry.complete(result);
     _requestRebuild();
   }
 
