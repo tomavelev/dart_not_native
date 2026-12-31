@@ -2357,12 +2357,26 @@ class FlutterUIRenderer
 
     final sizeEventId = p['sizeEventId'];
     if (sizeEventId is String) {
-      box = _SizeReporter(
-        onSize: (size) => handleEvent(sizeEventId, {
-          'width': size.width,
-          'height': size.height,
-        }),
-        child: box,
+      final measured = box;
+      box = Builder(
+        builder: (context) {
+          // A transition lays out the departing page again. Its size event
+          // ID may already name a button on the arriving page. Read the
+          // page here, below the scope that also marks swipe previews.
+          final page = context
+              .dependOnInheritedWidgetOfExactType<_PageOf>()
+              ?.page;
+          return _SizeReporter(
+            onSize: (size) {
+              if (page != null && page != _page) return;
+              handleEvent(sizeEventId, {
+                'width': size.width,
+                'height': size.height,
+              });
+            },
+            child: measured,
+          );
+        },
       );
     }
 

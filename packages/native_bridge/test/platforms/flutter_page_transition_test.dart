@@ -34,6 +34,43 @@ void main() {
     expect(find.text('two'), findsOneWidget);
   });
 
+  for (final kind in ['push', 'pop']) {
+    testWidgets('a departing size report cannot activate a button on $kind', (
+      tester,
+    ) async {
+      final events = <Map<String, dynamic>>[];
+      renderer.onEvent('shared', (data) => events.add(data));
+      await show(
+        tester,
+        UIBuilder.scaffold(
+          body: WidgetNode(
+            type: 'Box',
+            props: {'width': 120, 'height': 60, 'sizeEventId': 'shared'},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(events.single['width'], 120);
+      events.clear();
+
+      // Unkeyed bindings can allocate the same ID to a different callback
+      // on the next page. The old page is laid out again as it leaves.
+      await show(
+        tester,
+        UIBuilder.withPageTransition(
+          UIBuilder.scaffold(
+            body: UIBuilder.button(label: 'Menu', eventId: 'shared'),
+          ),
+          {'kind': kind, 'ms': 200},
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(events, isEmpty);
+      await tester.tap(find.text('Menu'));
+      expect(events, [isEmpty]);
+    });
+  }
+
   testWidgets('a pushed page comes in over the old one', (tester) async {
     await show(tester, page('one'));
     await show(tester, page('two', kind: 'push'));
