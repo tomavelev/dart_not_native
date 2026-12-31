@@ -23,7 +23,7 @@ const Map<String, String> domGoldens = {
           <div class="dnn-textfield" data-version="" data-type="TextField">
             <label class="dnn-textfield__label" data-part="label" for="dnn-input-new_todo" hidden="">
             </label>
-            <input class="dnn-textfield__input" type="text" data-part="input" id="dnn-input-new_todo" aria-label="Add a new todo..." placeholder="Add a new todo...">
+            <input class="dnn-textfield__input" type="text" data-part="input" id="dnn-input-new_todo" aria-label="Add a new todo..." placeholder="Add a new todo..." enterkeyhint="done">
             <div class="dnn-textfield__error" data-part="error" id="dnn-error-new_todo" hidden="">
             </div>
           </div>
@@ -77,7 +77,7 @@ const Map<String, String> domGoldens = {
       <div class="dnn-row" data-children="" data-type="Row" style="gap: 8px;">
         <div class="dnn-expanded" data-children="" data-type="Expanded" style="flex: 1 1 0px;">
           <div class="input-field dnn-mz-textfield" data-version="" data-type="TextField">
-            <input class="" type="text" data-part="input" id="dnn-input-new_todo" aria-label="Add a new todo..." placeholder="Add a new todo...">
+            <input class="" type="text" data-part="input" id="dnn-input-new_todo" aria-label="Add a new todo..." placeholder="Add a new todo..." enterkeyhint="done">
             <label class="active" data-part="label" for="dnn-input-new_todo" hidden="">
             </label>
             <span class="helper-text dnn-mz-textfield__error" data-part="error" id="dnn-error-new_todo" hidden="">
@@ -133,7 +133,7 @@ const Map<String, String> domGoldens = {
           <div class="dnn-textfield" data-version="" data-type="TextField">
             <label class="dnn-textfield__label" data-part="label" for="dnn-input-new_todo" hidden="">
             </label>
-            <input class="dnn-textfield__input" type="text" data-part="input" id="dnn-input-new_todo" aria-label="Add a new todo..." placeholder="Add a new todo...">
+            <input class="dnn-textfield__input" type="text" data-part="input" id="dnn-input-new_todo" aria-label="Add a new todo..." placeholder="Add a new todo..." enterkeyhint="done">
             <div class="dnn-textfield__error" data-part="error" id="dnn-error-new_todo" hidden="">
             </div>
           </div>
@@ -255,7 +255,7 @@ const Map<String, String> domGoldens = {
     <label class="dnn-textfield__label" data-part="label" for="dnn-input-email">
       Email
     </label>
-    <input class="dnn-textfield__input" type="text" data-part="input" id="dnn-input-email" placeholder="you@example.com" aria-invalid="true" aria-describedby="dnn-error-email">
+    <input class="dnn-textfield__input" type="text" data-part="input" id="dnn-input-email" placeholder="you@example.com" enterkeyhint="done" aria-invalid="true" aria-describedby="dnn-error-email">
     <div class="dnn-textfield__error" data-part="error" id="dnn-error-email">
       Invalid email
     </div>
@@ -344,7 +344,7 @@ const Map<String, String> domGoldens = {
     </div>
   </div>
   <div class="input-field dnn-mz-textfield dnn-textfield--floating" data-version="" data-type="TextField">
-    <input class="invalid" type="text" data-part="input" id="dnn-input-email" placeholder="you@example.com" aria-invalid="true" aria-describedby="dnn-error-email">
+    <input class="invalid" type="text" data-part="input" id="dnn-input-email" placeholder="you@example.com" enterkeyhint="done" aria-invalid="true" aria-describedby="dnn-error-email">
     <label class="active" data-part="label" for="dnn-input-email">
       Email
     </label>
@@ -433,7 +433,7 @@ const Map<String, String> domGoldens = {
     <label class="dnn-textfield__label" data-part="label" for="dnn-input-email">
       Email
     </label>
-    <input class="dnn-textfield__input" type="text" data-part="input" id="dnn-input-email" placeholder="you@example.com" aria-invalid="true" aria-describedby="dnn-error-email">
+    <input class="dnn-textfield__input" type="text" data-part="input" id="dnn-input-email" placeholder="you@example.com" enterkeyhint="done" aria-invalid="true" aria-describedby="dnn-error-email">
     <div class="dnn-textfield__error" data-part="error" id="dnn-error-email">
       Invalid email
     </div>
