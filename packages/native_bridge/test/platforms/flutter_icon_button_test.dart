@@ -106,4 +106,27 @@ void main() {
       );
     });
   }
+
+  testWidgets('a styled toggle reports its selection after a tap', (tester) async {
+    var selected = false;
+    await showButton(
+      tester,
+      d.StatefulBuilder(
+        builder: (_, setState) => d.IconButton.filled(
+          icon: const d.Icon(d.Icons.add),
+          selectedIcon: const d.Icon(d.Icons.delete),
+          isSelected: selected,
+          onPressed: () => setState(() => selected = !selected),
+        ),
+      ),
+    );
+    final add = find.byIcon(Icons.add);
+    expect(tester.getSemantics(add), isSemantics(isSelected: false));
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.byIcon(Icons.delete)),
+      isSemantics(isButton: true, isSelected: true, hasTapAction: true),
+    );
+  });
 }

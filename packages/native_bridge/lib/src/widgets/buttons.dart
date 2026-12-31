@@ -877,6 +877,7 @@ class IconButton extends Widget {
     return _withProps(button, {
       'semanticRole': 'button',
       'disabled': pressed == null,
+      'selected': ?isSelected,
       'mergeSemantics': true,
     });
   }
