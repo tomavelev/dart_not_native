@@ -496,6 +496,15 @@ void main() {
     app.unmount();
   }, skip: !native);
 
+  Future<FlutterSlotRect> slotRect(WidgetTester tester, String id) async {
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      final rect = FlutterSlots.instance.rectOf(id);
+      if (rect != null) return rect;
+    }
+    fail('The renderer did not report the position of $id');
+  }
+
   testWidgets('a stretched row gives its nested scaffold the body height', (
     tester,
   ) async {
@@ -529,17 +538,63 @@ void main() {
     );
     app.mount(renderer);
     addTearDown(app.unmount);
-    FlutterSlotRect? rect;
-    for (var i = 0; i < 40 && rect == null; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-      rect = FlutterSlots.instance.rectOf(id);
-    }
-    expect(rect, isNotNull);
+    final rect = await slotRect(tester, id);
     final view = tester.view;
     final bottom =
         (view.physicalSize.height - view.viewPadding.bottom) /
         view.devicePixelRatio;
-    expect(rect!.y + rect.height, closeTo(bottom, 1));
+    expect(rect.y + rect.height, closeTo(bottom, 1));
+  }, skip: !Platform.isIOS);
+
+  testWidgets('centered text wraps within a narrow panel', (tester) async {
+    // The distance between each pair of slots is the height UIKit gave the
+    // intervening content. Test a label both directly and inside a column.
+    WidgetNode marker(String id) => flutterSlotNode(
+      slotId: id,
+      width: 8,
+      height: 8,
+      builder: (_) => const Text(''),
+    );
+    WidgetNode label() => UIBuilder.text(
+      'One two three four five six',
+      fontSize: 20,
+      textAlign: 'center',
+    );
+    WidgetNode panel(WidgetNode child) =>
+        UIBuilder.box(width: 120, child: UIBuilder.center(child: child));
+
+    final app = _EveryNodeApp(
+      () => UIBuilder.scaffold(
+        body: UIBuilder.column(
+          mainAxisSize: 'min',
+          children: [
+            marker('above_label'),
+            panel(label()),
+            marker('below_label'),
+            panel(UIBuilder.column(mainAxisSize: 'min', children: [label()])),
+            marker('below_column'),
+            panel(
+              UIBuilder.column(
+                children: [
+                  UIBuilder.text('Short title', fontSize: 20),
+                  UIBuilder.sizedBox(width: 24, height: 24),
+                ],
+              ),
+            ),
+            marker('below_title'),
+          ],
+        ),
+      ),
+    );
+    app.mount(renderer);
+    addTearDown(app.unmount);
+    final top = await slotRect(tester, 'above_label');
+    final middle = await slotRect(tester, 'below_label');
+    final bottom = await slotRect(tester, 'below_column');
+    final end = await slotRect(tester, 'below_title');
+    expect(middle.y - top.y - top.height, greaterThan(40));
+    expect(bottom.y - middle.y - middle.height, greaterThan(40));
+    expect(end.y - bottom.y - bottom.height - 24, lessThan(40));
   }, skip: !Platform.isIOS);
 
   testWidgets('draws one of every node type', (tester) async {

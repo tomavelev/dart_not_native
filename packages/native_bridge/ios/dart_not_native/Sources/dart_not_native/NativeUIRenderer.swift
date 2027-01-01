@@ -3058,6 +3058,16 @@ class NativeUIRenderer {
     }
     view.translatesAutoresizingMaskIntoConstraints = false
     container.addSubview(view)
+    // Text and shrink-wrapped columns need a width limit to wrap long lines.
+    // Leave expanding stacks alone: a grid cell can start at zero width,
+    // which would squeeze a title to the width of the icon below it.
+    if view is UILabel
+      || (child["type"] as? String == "Column" && child["mainAxisSize"] as? String == "min")
+    {
+      let limit = view.widthAnchor.constraint(lessThanOrEqualTo: container.widthAnchor)
+      limit.priority = UILayoutPriority(999)
+      limit.isActive = true
+    }
     NSLayoutConstraint.activate([
       view.centerXAnchor.constraint(equalTo: container.centerXAnchor),
       view.centerYAnchor.constraint(equalTo: container.centerYAnchor),
