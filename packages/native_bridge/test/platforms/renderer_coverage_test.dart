@@ -214,7 +214,7 @@ void main() {
   // natives that means appearing in `childViews`, and nothing fails when it
   // does not - the screen is correct, it just jumps. That is how the first
   // fade behaved, and only looking at it showed why, so it is pinned here.
-  group('a node that animates can be patched', () {
+  group('native containers that must keep their children mounted', () {
     const motion = {'AnimatedOpacity', 'AnimatedContainer'};
 
     final walkable = <String, Set<String>>{
@@ -231,6 +231,14 @@ void main() {
     };
 
     walkable.forEach((name, types) {
+      test('$name walks a scrolled sheet when its form changes', () {
+        expect(
+          types,
+          contains('BottomSheet'),
+          reason: 'Rebuilding the sheet loses the active editor and scroll.',
+        );
+      });
+
       test('$name walks the children of every motion node', () {
         final missing = motion.difference(types);
 
@@ -263,7 +271,10 @@ void main() {
     });
 
     for (final (kind, handler) in [
-      ('single-line', '@objc private func textChanged(_ sender: DnnTextField) {'),
+      (
+        'single-line',
+        '@objc private func textChanged(_ sender: DnnTextField) {',
+      ),
       ('multiline', 'func textViewDidChange(_ view: UITextView) {'),
     ]) {
       test('iOS (Swift) sends a change event for $kind edits', () {

@@ -213,14 +213,11 @@ class _TextInputShowcaseAppState extends State<TextInputShowcaseApp> {
               controller: _message,
               maxLines: 3,
               onChanged: (v) => setState(() => logic.message = v),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 hintText: 'Enter your message...',
                 labelText: 'Message',
+                helperText: 'Characters: ${logic.message.length}',
               ),
-            ),
-            Text(
-              'Characters: ${logic.message.length}',
-              key: const ValueKey('message_count'),
             ),
           ]),
           _section('🚫 Disabled Input', [

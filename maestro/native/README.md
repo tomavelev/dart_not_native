@@ -50,6 +50,28 @@ Go and Send, the iOS Done key for Previous, and Android's Done fallback
 for Continue, Join, Route and Emergency Call. Use synthetic text only.
 The emergency action requests a keyboard label and has no dialer integration.
 
+## Keyboard visibility
+
+Use a short screen with the software keyboard enabled.
+
+```sh
+maestro/native/run.sh android keyboard_visibility
+maestro/native/run.sh ios keyboard_visibility
+```
+
+The [fixture](../../packages/native_bridge/test/support/keyboard_visibility.dart)
+puts a field at the bottom of a form and another in a scrolling sheet.
+The flow scrolls to the focus button in each case. From there the field
+must reveal its count and the three-line error without another swipe.
+
+For a manual check, tap **Focus Form**, type `a`, dismiss the keyboard
+with **Dismiss Form** and tap **Focus Form** again. Check that the last
+line of the error stays above the keyboard and the caret follows `a`.
+Type `bc` to restore the count. Dismiss, tap **Open sheet** and repeat
+inside the sheet. Check that typing with the field fully visible leaves
+the scroll position alone. On a physical iPhone, run the fixture with
+`flutter run -t packages/native_bridge/test/support/keyboard_visibility.dart`.
+
 ## Without Maestro
 
 `agent-device` (TESTING.md has the lane it is used for) reads a subset of

@@ -553,35 +553,47 @@ class NativeUIRenderer {
     UIView.animate(withDuration: duration, delay: 0, options: curve) {
       host.layoutIfNeeded()
     } completion: { _ in
-      self.scrollFirstResponderIntoView()
+      if let field = container.firstResponderTextField() {
+        self.revealField(field)
+      }
     }
   }
 
-  /**
-   Scrolls the focused field into view inside its nearest scroll view.
-
-   A plain UIScrollView does nothing about the first responder on its own (only
-   a table view does), so a field low in a scaffold's body would sit under the
-   keyboard even after the container shrinks.
-   */
-  private func scrollFirstResponderIntoView() {
-    guard let container = rootContainer,
-      let responder = firstResponder(in: container)
-    else { return }
-    var view: UIView? = responder.superview
-    while let current = view, !(current is UIScrollView) { view = current.superview }
-    guard let scroll = view as? UIScrollView else { return }
-    // A little margin, so the field does not land flush against the keyboard.
-    let rect = scroll.convert(responder.bounds, from: responder).insetBy(dx: 0, dy: -12)
-    scroll.scrollRectToVisible(rect, animated: true)
+  /// A focus move or a validator can change what must be visible while the
+  /// keyboard stays put. Wait for the patch to finish before measuring it.
+  private func scheduleFieldReveal(_ field: NativeEditor) {
+    guard field.isFirstResponder, keyboardInset > 0 else { return }
+    DispatchQueue.main.async { [weak self, weak field] in
+      guard let self, let field else { return }
+      self.rootContainer?.layoutIfNeeded()
+      self.revealField(field)
+    }
   }
 
-  private func firstResponder(in view: UIView) -> UIView? {
-    if view.isFirstResponder { return view }
-    for child in view.subviews {
-      if let found = firstResponder(in: child) { return found }
+  private func revealField(_ field: NativeEditor) {
+    guard keyboardInset > 0, field.isFirstResponder else { return }
+    var ancestor = field.superview
+    var decoration: UIView = field
+    while let view = ancestor {
+      ancestor = view.superview
+      if view is TextFieldStack { decoration = view }
+      guard let scroll = view as? UIScrollView else { continue }
+      let visible = scroll.bounds.inset(by: scroll.adjustedContentInset)
+      guard visible.height > 0 else { continue }
+      var target = scroll.convert(decoration.bounds, from: decoration)
+      if target.height > visible.height {
+        target = scroll.convert(field.bounds, from: field)
+        if target.height > visible.height, let caret = field.selectedTextRange?.end {
+          target = scroll.convert(field.caretRect(for: caret), from: field)
+        }
+      }
+      guard target.minY < visible.minY || target.maxY > visible.maxY else { continue }
+      // Move only vertically. An outer scroller (e.g. a sheet) then sees
+      // the final position inside the inner one.
+      target.origin.x = visible.minX
+      target.size.width = visible.width
+      scroll.scrollRectToVisible(target, animated: false)
     }
-    return nil
   }
 
   /// Removes the container this renderer added to the view controller.
@@ -1710,6 +1722,12 @@ class NativeUIRenderer {
     switch node["type"] as? String {
     case "Scaffold", "NavigationStack":
       return scaffoldChildViews(view, node)
+    case "BottomSheet":
+      // Skip the scrim, title and any alignment wrappers. Drawers use a
+      // different surface and keep the normal rebuild fallback.
+      guard let sheet = view.subviews.compactMap({ $0 as? SheetSurface }).first,
+        sheet.nodeViews.count == kids.count else { return nil }
+      return sheet.nodeViews
     case "Card":
       // The card's children live in its content stack, after an optional title.
       guard let content = view.subviews.compactMap({ $0 as? UIStackView }).first
@@ -2125,6 +2143,10 @@ class NativeUIRenderer {
       bindings[suffix.hash] = newNode
     }
     applyFieldHelper(view, newNode)
+    if !valueEqual(oldNode["error"], newNode["error"]) ||
+      !valueEqual(oldNode["helper"], newNode["helper"]) {
+      scheduleFieldReveal(field)
+    }
     // Sync the text when the user is not the one editing it, or when the app
     // itself changed the value - a controller.clear() after submitting bumps the
     // field's version, which the user's own typing never does. A re-render that
@@ -4252,7 +4274,7 @@ class NativeUIRenderer {
    `_focus` and `_blur`, and `_submit` on the keyboard's return key.
    */
   private func renderTextField(_ node: [String: Any]) -> UIView {
-    let stack = UIStackView()
+    let stack = TextFieldStack()
     stack.axis = .vertical
     stack.spacing = 4
     stack.alignment = .fill
@@ -5530,7 +5552,7 @@ class NativeUIRenderer {
     container.addSubview(surface)
     applyModalSurface(surface)
 
-    let content = surfaceContent(node, inset: 16)
+    let content = surfaceContent(node, inset: 16, sheet: surface)
     // Dragging down at the top moves the sheet, not the content.
     content.bounces = false
     content.translatesAutoresizingMaskIntoConstraints = false
@@ -5754,7 +5776,9 @@ class NativeUIRenderer {
    The scroll view is as tall as its content until the surface's own limits
    make it shorter, and then scrolls.
    */
-  private func surfaceContent(_ node: [String: Any], inset: CGFloat) -> UIScrollView {
+  private func surfaceContent(
+    _ node: [String: Any], inset: CGFloat, sheet: SheetSurface? = nil
+  ) -> UIScrollView {
     let stack = UIStackView()
     stack.axis = .vertical
     stack.alignment = .fill
@@ -5772,6 +5796,7 @@ class NativeUIRenderer {
     }
     for child in childNodes(node) {
       guard let view = renderWidget(child) else { continue }
+      sheet?.nodeViews.append(view)
       // The dialog's actions row asks to sit at the end, which a filling
       // stack would otherwise stretch across.
       if child["type"] as? String == "Row", child["mainAxisAlignment"] as? String == "end" {
@@ -5785,7 +5810,9 @@ class NativeUIRenderer {
     scroll.addSubview(stack)
     stack.translatesAutoresizingMaskIntoConstraints = false
     let fitContent = scroll.heightAnchor.constraint(equalTo: stack.heightAnchor)
-    fitContent.priority = .defaultHigh
+    // Let the viewport shrink before its content. At the same priority as
+    // compression resistance, a tall sheet can flatten the editor and labels.
+    fitContent.priority = UILayoutPriority(UILayoutPriority.defaultHigh.rawValue - 1)
     NSLayoutConstraint.activate([
       stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
       stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
@@ -7421,6 +7448,7 @@ class NativeUIRenderer {
   }
 
   private func sendFieldEvent(_ field: NativeEditor, suffix: String) {
+    if suffix == "focus" { scheduleFieldReveal(field) }
     // A focus or blur the renderer itself caused while rebuilding is not a user
     // action; the value keeps flowing, only the churn is hidden.
     if restoringFocus, suffix == "focus" || suffix == "blur" { return }
@@ -7949,6 +7977,7 @@ private class SnackbarHost: PassthroughView {
 
 /// A bottom sheet's surface, which keeps its drag recognizer's delegate alive.
 private class SheetSurface: UIView {
+  var nodeViews: [UIView] = []
   var dragDelegate: SheetDragDelegate?
 }
 
@@ -8624,6 +8653,9 @@ private final class RowStack: UIStackView {
 /// its own so a patch can find it without counting subviews - see
 /// `applyFieldError`.
 private final class TextFieldErrorLabel: UILabel {}
+
+/// Includes the label, single-line editor or multiline row, and caption.
+private final class TextFieldStack: UIStackView {}
 
 /// The label under a text field that says what it is for, found by its type
 /// for the same reason - see `applyFieldHelper`.

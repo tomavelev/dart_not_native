@@ -34,22 +34,20 @@ tags:
 - assertVisible: "Name must be at least 2 characters"
 - inputText: "da"
 - assertNotVisible: "Name must be at least 2 characters"
-# Enter submits and writes to the event log
+# The name field requests Next. Enter submits and moves focus to email.
 - pressKey: Enter
 - assertVisible:
     id: name_status
-    text: "Status: Focused"
+    text: "Status: Not focused"
+- assertVisible:
+    id: email_status
+    text: "✏️ Editing email"
 - runFlow:
     file: subflows/snap.yaml
     env:
       NAME: textinput_showcase/02_name_submitted
 
 # Email validation, evaluated after blur
-- tapOn:
-    id: email_field
-- assertVisible:
-    id: email_status
-    text: "✏️ Editing email"
 - inputText: "nope"
 # Tapping the section heading blurs the field
 - tapOn: "📧 Email Input with Validation"
@@ -88,17 +86,15 @@ tags:
 # Multi-line input counts characters
 - scrollUntilVisible:
     element:
-      id: message_count
+      text: "Characters: 0"
     direction: DOWN
     timeout: 20000
 - assertVisible:
-    id: message_count
     text: "Characters: 0"
 - tapOn:
     id: message_field
 - inputText: "Hello"
 - assertVisible:
-    id: message_count
     text: "Characters: 5"
 
 # The disabled field cannot be typed into
