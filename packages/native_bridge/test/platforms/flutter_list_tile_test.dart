@@ -34,6 +34,7 @@ void main() {
         isSemantics(
           isButton: true,
           isFocusable: true,
+          hasSelectedState: false,
           hasEnabledState: true,
           isEnabled: true,
           hasTapAction: true,
@@ -43,6 +44,46 @@ void main() {
       expect(taps, 1);
     },
   );
+
+  testWidgets('a choice announces both selection states on the same row', (
+    tester,
+  ) async {
+    final active = d.ValueNotifier(false);
+    addTearDown(active.dispose);
+    await showTile(
+      tester,
+      d.ValueListenableBuilder<bool>(
+        valueListenable: active,
+        builder: (_, selected, _) => d.ListTile(
+          title: const d.Text('Germany'),
+          subtitle: const d.Text('From 16'),
+          selected: selected,
+          onTap: () => active.value = !selected,
+        ),
+      ),
+    );
+
+    void expectChoice(bool selected) {
+      expect(
+        tester.getSemantics(find.text('Germany')),
+        isSemantics(
+          label: 'Germany\nFrom 16',
+          isButton: true,
+          hasTapAction: true,
+          hasSelectedState: true,
+          isSelected: selected,
+        ),
+      );
+    }
+
+    expectChoice(false);
+    await tester.tap(find.text('Germany'));
+    await tester.pumpAndSettle();
+    expectChoice(true);
+    await tester.tap(find.text('Germany'));
+    await tester.pumpAndSettle();
+    expectChoice(false);
+  });
 
   testWidgets('a disabled action retains its role without an action', (
     tester,

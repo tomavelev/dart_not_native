@@ -30,6 +30,7 @@ void main() {
           isSemantics(
             hasCheckedState: true,
             isChecked: checked,
+            hasSelectedState: false,
             hasTapAction: true,
           ),
         );
