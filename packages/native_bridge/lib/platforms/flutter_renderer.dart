@@ -624,7 +624,9 @@ class FlutterUIRenderer
         );
       case 'LazyList':
         return _NodeLazyList(
-          key: ValueKey('lazyList:${_string(p['id'])}'),
+          // A new page can reuse a list ID at the same size and offset.
+          // It still needs its own first viewport report.
+          key: ValueKey('lazyList:$_page:${_string(p['id'])}'),
           renderer: this,
           props: p,
           rows: children,
@@ -4451,11 +4453,10 @@ class _LazyListController extends ScrollController {
   );
 }
 
-/// A long list of fixed-height rows, of which the tree carries a window.
+/// A long list of which the tree carries a window.
 ///
 /// Reports the visible rows after the first layout, on scroll and when the
-/// viewport or the row count changes; the renderer drops a report that
-/// repeats the last one.
+/// viewport or the row count changes. Each mounted list skips repeat reports.
 class _NodeLazyList extends StatefulWidget {
   const _NodeLazyList({
     super.key,
@@ -4474,6 +4475,7 @@ class _NodeLazyList extends StatefulWidget {
 
 class _NodeLazyListState extends State<_NodeLazyList> {
   late final _LazyListController _controller;
+  late final bool _preview;
 
   // A dialog can remount a list while its row count changes. The new
   // viewport must report once even if its dimensions and scroll offset
@@ -4505,6 +4507,17 @@ class _NodeLazyListState extends State<_NodeLazyList> {
   @override
   void initState() {
     super.initState();
+    // Transitions mount a separate copy of the departing page. Give it
+    // the saved offset, but keep its position and events out of the live
+    // list, which can already be using the same list and event IDs.
+    final page = context.getInheritedWidgetOfExactType<_PageOf>()?.page;
+    _preview = page != null && page != widget.renderer._page;
+    if (_preview) {
+      final saved = widget.renderer._scrollControllers[_listId];
+      _controller = _LazyListController()
+        ..moveTo(saved?.initialScrollOffset ?? 0);
+      return;
+    }
     _controller = widget.renderer._scrollControllerFor(_listId)
       ..addListener(_report);
     _applyScrollRequest();
@@ -4515,6 +4528,7 @@ class _NodeLazyListState extends State<_NodeLazyList> {
   @override
   void didUpdateWidget(_NodeLazyList old) {
     super.didUpdateWidget(old);
+    if (_preview) return;
     if (old.props['measureEventId'] is String) _noteAnchor();
     if (old.props['itemCount'] != widget.props['itemCount']) {
       // A short list can grow without changing the viewport or scroll
@@ -4538,8 +4552,8 @@ class _NodeLazyListState extends State<_NodeLazyList> {
     if (row is! RenderBox || list is! RenderBox || !row.attached || !list.attached) {
       return null;
     }
-    final top = row.localToGlobal(Offset.zero).dy -
-        list.localToGlobal(Offset.zero).dy;
+    // A transition above the list may not have been laid out yet.
+    final top = row.localToGlobal(Offset.zero, ancestor: list).dy;
     return _reverse ? list.size.height - top - row.size.height : top;
   }
 
@@ -4623,7 +4637,7 @@ class _NodeLazyListState extends State<_NodeLazyList> {
   }
 
   void _report() {
-    if (!mounted) return;
+    if (!mounted || _preview) return;
     // The app may re-render in response, which must not happen mid-build.
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
@@ -4667,7 +4681,11 @@ class _NodeLazyListState extends State<_NodeLazyList> {
 
   @override
   void dispose() {
-    _controller.removeListener(_report);
+    if (_preview) {
+      _controller.dispose();
+    } else {
+      _controller.removeListener(_report);
+    }
     super.dispose();
   }
 
@@ -4678,7 +4696,7 @@ class _NodeLazyListState extends State<_NodeLazyList> {
     final start = (FlutterUIRenderer._double(widget.props['startIndex']) ?? 0)
         .toInt();
     final rows = widget.rows;
-    final refreshes = widget.props['refreshEventId'] is String;
+    final refreshes = !_preview && widget.props['refreshEventId'] is String;
     // A list shorter than its viewport must still be pullable.
     final physics = refreshes ? const AlwaysScrollableScrollPhysics() : null;
 
@@ -4746,7 +4764,7 @@ class _NodeLazyListState extends State<_NodeLazyList> {
             ),
     );
     // Where it is in pixels, for a node that asks, as a scroller says it.
-    final reported = widget.props['scrollEventId'] is! String
+    final reported = _preview || widget.props['scrollEventId'] is! String
         ? list
         : NotificationListener<ScrollNotification>(
             onNotification: _onScrolled,
@@ -4805,7 +4823,7 @@ class _NodeLazyListState extends State<_NodeLazyList> {
   String? _sentHeights;
 
   void _sendHeights(int start, List<double> guessed) {
-    if (!mounted) return;
+    if (!mounted || _preview) return;
     final eventId = widget.props['measureEventId'];
     if (eventId is! String) return;
     final heights = <double>[];
