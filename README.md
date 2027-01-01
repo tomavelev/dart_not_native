@@ -46,7 +46,7 @@ Flutter app), which is the renderer the test suite covers most heavily.
 
 Web and Flutter have automated coverage. Android has run on a phone and
 an emulator, including walkthroughs of three migrated apps on the emulator.
-The iOS simulator has run the examples and opened Emotional Tracker.
+The iOS simulator has run the examples and the Emotional Tracker walkthrough.
 See the [iOS verification issues](https://github.com/tomavelev/dart_not_native/issues?q=is%3Aissue+label%3Aios+label%3Atesting)
 for the remaining checks and the [changelog](packages/native_bridge/CHANGELOG.md)
 for changes. The framework is available from GitHub.
@@ -345,10 +345,12 @@ worked examples. INTEGRATION.md §8 quotes from them.
 branch. On an Android emulator it saved check-ins from a custom-painted
 emotion wheel and displayed the results in history and charts. Its tests
 exercise the Flutter renderer in English and Bulgarian. It uses Riverpod,
-Drift, local notifications and file-based backup. Device testing of reminder
-delivery and file restore is still open. On the iPhone 17 simulator with
-iOS 27.3 the app built and displayed its check-in screen. The remaining iOS
-flows still need testing.
+Drift, local notifications and file-based backup. On an iPhone 17 simulator
+with iOS 27.3, the [native walkthrough](https://github.com/tomavelev/dart_not_native/issues/52)
+covered wheel selection, note entry, history and charts after restart in
+both languages. A backup restored a deleted test entry through Files, and
+a scheduled reminder appeared while the app was in the background. Physical
+iPhone delivery and restore still need verification.
 
 ---
 

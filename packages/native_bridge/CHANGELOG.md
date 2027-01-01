@@ -13,6 +13,8 @@ root has the checklist and the tagging convention.
 - Added a state build hook for dependency tracking in the Riverpod companion.
 - Kept scaffold feedback below modal actions and allowed Flutter dialog
   actions to stack at large text sizes.
+- Fixed iOS layouts where an empty spacer could collapse a scrolling list,
+  a centered grid could disappear, or a panel could extend past the screen.
 
 Everything since 0.1.0. The headline is that the native renderers stopped being
 code that had never run: both now draw the whole vocabulary on real hardware.
