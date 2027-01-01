@@ -1538,6 +1538,9 @@ class NativeUIRenderer {
     for i in newKids.indices where !tryPatch(views[i], oldKids[i], newKids[i]) {
       return false
     }
+    if let center = view as? CenterView, let child = newKids.first {
+      updateCenterWidth(center, child)
+    }
     return true
   }
 
@@ -3051,27 +3054,36 @@ class NativeUIRenderer {
     return container
   }
 
+  // A Box can gain or lose its cap, or replace its content, in place.
+  // Update the constraints owned by Center without replacing the child.
+  private func updateCenterWidth(_ center: CenterView, _ child: [String: Any]) {
+    let capped = finite(child["maxWidth"]) != nil
+    center.panelLimit?.isActive = capped
+    center.panelFill?.isActive = capped && fillsWidth(child)
+  }
+
   private func renderCenter(_ node: [String: Any]) -> UIView {
-    let container = UIView()
+    let container = CenterView()
     guard let child = firstChild(node), let view = renderWidget(child) else {
       return container
     }
     view.translatesAutoresizingMaskIntoConstraints = false
     container.addSubview(view)
-    // A centered, width-capped panel can be narrower than its cap. Offer
-    // grids and expanding rows the available width, leaving the cap in force.
-    let panel = child["type"] as? String == "Box" && finite(child["maxWidth"]) != nil
-    if panel && fillsWidth(child) {
-      dnnFill(view, container, horizontal: true).isActive = true
-    }
     // Text and shrink-wrapped columns need a width limit to wrap long lines.
     // Leave uncapped stacks alone: a grid cell can start at zero width.
-    if view is UILabel || panel
+    let box = child["type"] as? String == "Box"
+    if view is UILabel || box
       || (child["type"] as? String == "Column" && child["mainAxisSize"] as? String == "min")
     {
       let limit = view.widthAnchor.constraint(lessThanOrEqualTo: container.widthAnchor)
       limit.priority = UILayoutPriority(999)
-      limit.isActive = true
+      if box {
+        container.panelLimit = limit
+        container.panelFill = dnnFill(view, container, horizontal: true)
+        updateCenterWidth(container, child)
+      } else {
+        limit.isActive = true
+      }
     }
     NSLayoutConstraint.activate([
       view.centerXAnchor.constraint(equalTo: container.centerXAnchor),
@@ -3136,12 +3148,7 @@ class NativeUIRenderer {
       box.heightAnchor.constraint(equalToConstant: height).isActive = true
     }
     if let width = number(node["width"]) {
-      // A stretched list row takes the viewport width. Keep a spacer's
-      // requested width below takeWidthOffered's priority so a zero-width
-      // placeholder cannot squeeze every other row down to zero.
-      let requested = box.widthAnchor.constraint(equalToConstant: width)
-      requested.priority = UILayoutPriority(998)
-      requested.isActive = true
+      box.widthAnchor.constraint(equalToConstant: width).isActive = true
     }
     return box
   }
@@ -7593,7 +7600,19 @@ class NativeUIRenderer {
   /// thumb with no track, a bar a few points long, and a `Stack` of layers
   /// with no size at all - nothing on screen where the layers should be.
   private func takeWidthOffered(_ view: UIView, _ child: [String: Any], in stack: UIStackView) {
-    guard stack.axis == .vertical, stack.alignment != .fill, fillsWidth(child) else { return }
+    guard stack.axis == .vertical else { return }
+    if stack.alignment == .fill {
+      // Stretch supplies a tight width, even in a centered panel whose own
+      // width is only a preference. A spacer can still specify its height.
+      if child["type"] as? String == "SizedBox" {
+        let requestedWidth = view.constraints.first {
+          $0.firstAttribute == .width && $0.secondItem == nil
+        }
+        requestedWidth?.isActive = false
+      }
+      return
+    }
+    guard fillsWidth(child) else { return }
     // A row is as wide as its children until told otherwise, so it is the
     // one that has to ask; that was how a card's row of an email and a
     // button came out email-wide, with the space between them nowhere to go.
@@ -8632,6 +8651,11 @@ private extension UIColor {
 /// own so the reconciler can tell it apart from a child - see
 /// `flexibleSpacer(axis:)`.
 private final class FlexibleSpacer: UIView {}
+
+private final class CenterView: UIView {
+  var panelLimit: NSLayoutConstraint?
+  var panelFill: NSLayoutConstraint?
+}
 
 /// What an `Image` node's fallback child is drawn in. A type of its own so the
 /// reconciler can find the child's view, and so the loader knows which

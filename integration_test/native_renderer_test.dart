@@ -586,6 +586,49 @@ void main() {
     expect(rect.width, closeTo(width - 32, 1));
   }, skip: !Platform.isIOS);
 
+  testWidgets('a spacer in a stretched iOS panel respects its width cap', (
+    tester,
+  ) async {
+    const id = 'panel_spacer';
+    final app = _EveryNodeApp(
+      () => UIBuilder.scaffold(
+        body: UIBuilder.center(
+          child: UIBuilder.box(
+            maxWidth: 180,
+            child: UIBuilder.column(
+              crossAxisAlignment: 'stretch',
+              children: [
+                UIBuilder.sizedBox(width: 0, height: 0),
+                flutterSlotNode(
+                  slotId: id,
+                  height: 8,
+                  builder: (_) => const Text(''),
+                ),
+                UIBuilder.row(
+                  children: [
+                    UIBuilder.sizedBox(width: 24),
+                    flutterSlotNode(
+                      slotId: 'after_gap',
+                      height: 8,
+                      builder: (_) => const Text(''),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    app.mount(renderer);
+    addTearDown(app.unmount);
+    final panel = await slotRect(tester, id);
+    expect(panel.width, closeTo(180, 1));
+    // The horizontal spacer still occupies its requested width.
+    final afterGap = await slotRect(tester, 'after_gap');
+    expect(afterGap.x - panel.x, closeTo(24, 1));
+  }, skip: !Platform.isIOS);
+
   testWidgets('centered iOS grids fill their panel up to its width limit', (
     tester,
   ) async {
@@ -610,13 +653,15 @@ void main() {
         ),
       ),
     );
+    final view = tester.view;
+    final width = view.physicalSize.width / view.devicePixelRatio;
     final app = _EveryNodeApp(
       () => UIBuilder.scaffold(
         body: UIBuilder.column(
           crossAxisAlignment: 'stretch',
           children: [
             panel('grid_narrow', 180),
-            panel('grid_wide', 1200),
+            panel('grid_wide', width * 2),
           ],
         ),
       ),
@@ -625,8 +670,6 @@ void main() {
     addTearDown(app.unmount);
     final narrow = await slotRect(tester, 'grid_narrow');
     final wide = await slotRect(tester, 'grid_wide');
-    final view = tester.view;
-    final width = view.physicalSize.width / view.devicePixelRatio;
     expect(narrow.width, closeTo(180, 1));
     expect(narrow.x, closeTo((width - 180) / 2, 1));
     expect(wide.width, closeTo(width, 1));
@@ -634,10 +677,11 @@ void main() {
     expect(wide.y - narrow.y, closeTo(4 + width / 2 + 8, 1));
   }, skip: !Platform.isIOS);
 
-  testWidgets('a centered iOS panel wraps its contents within the viewport', (
+  testWidgets('a centered iOS panel respects a newly applied width cap', (
     tester,
   ) async {
-    const id = 'panel_width';
+    // Change the Box in place so the same Center has to start limiting it.
+    var capped = false;
     final app = _EveryNodeApp(
       () => UIBuilder.scaffold(
         body: UIBuilder.column(
@@ -646,13 +690,16 @@ void main() {
               width: 180,
               child: UIBuilder.center(
                 child: UIBuilder.box(
-                  maxWidth: 320,
+                  width: capped ? null : 48,
+                  maxWidth: capped ? 320 : null,
                   child: UIBuilder.column(
                     crossAxisAlignment: 'stretch',
                     children: [
-                      UIBuilder.text('A long heading that needs more than one line'),
+                      UIBuilder.text(
+                        'A long heading that needs more than one line',
+                      ),
                       flutterSlotNode(
-                        slotId: id,
+                        slotId: capped ? 'new_panel' : 'old_panel',
                         height: 8,
                         builder: (_) => const Text(''),
                       ),
@@ -667,7 +714,9 @@ void main() {
     );
     app.mount(renderer);
     addTearDown(app.unmount);
-    expect((await slotRect(tester, id)).width, closeTo(180, 1));
+    expect((await slotRect(tester, 'old_panel')).width, closeTo(48, 1));
+    app.setState(() => capped = true);
+    expect((await slotRect(tester, 'new_panel')).width, closeTo(180, 1));
   }, skip: !Platform.isIOS);
 
   testWidgets('centered text wraps within a narrow panel', (tester) async {
