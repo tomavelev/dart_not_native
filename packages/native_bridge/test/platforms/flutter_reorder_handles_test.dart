@@ -5,6 +5,70 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('a reversed list keeps move and tap on the named row', (
+    tester,
+  ) async {
+    final moves = <(int, int)>[];
+    var taps = 0;
+    var removals = 0;
+    final app = dnn.hostApp(
+      dnn.ReorderableListView.builder(
+        reverse: true,
+        itemCount: 3,
+        onReorderItem: (from, to) => moves.add((from, to)),
+        itemBuilder: (_, i) => dnn.ListTile(
+          key: dnn.ValueKey(i),
+          title: dnn.Text('Item $i'),
+          selected: i == 0,
+          onTap: () => taps++,
+          trailing: dnn.IconButton(
+            tooltip: 'Remove $i',
+            icon: const dnn.Icon(dnn.Icons.remove_circle_outline),
+            onPressed: () => removals++,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: NativeUIAppHost(app: app))),
+    );
+    await tester.pumpAndSettle();
+    final first = find.text('Item 0');
+    expect(
+      tester.getCenter(first).dy,
+      greaterThan(tester.getCenter(find.text('Item 1')).dy),
+    );
+    final strings = WidgetsLocalizations.of(tester.element(first));
+    final up = CustomSemanticsAction(label: strings.reorderItemUp);
+    final end = CustomSemanticsAction(label: strings.reorderItemToEnd);
+    expect(
+      tester.getSemantics(first),
+      isSemantics(
+        label: 'Item 0',
+        isSelected: true,
+        hasTapAction: true,
+        customActions: [up, end],
+      ),
+    );
+    final item = find.semantics.byLabel('Item 0');
+    tester.semantics.customAction(item, up);
+    await tester.pumpAndSettle();
+    expect(moves, [(0, 1)]);
+    expect(taps, 0);
+    expect(removals, 0);
+    tester.semantics.tap(item);
+    await tester.pumpAndSettle();
+    expect(taps, 1);
+    final remove = find.byTooltip('Remove 0');
+    expect(
+      tester.getSemantics(remove),
+      isSemantics(hasTapAction: true, customActions: []),
+    );
+    await tester.tap(remove);
+    expect(removals, 1);
+    expect(taps, 1);
+  });
+
   testWidgets(
     'only rows with enabled handles expose localized reorder actions',
     (tester) async {

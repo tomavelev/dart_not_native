@@ -1355,10 +1355,13 @@ class _ReorderRow extends StatelessWidget {
   final Map<int, double> lengths;
   final Widget child;
 
-  @override
-  WidgetNode _render(_Owner owner) {
-    final node = super._render(owner);
-    if (count < 2) return node;
+  WidgetNode _measuredRow(_Owner owner) {
+    final node = _renderChild(owner, child);
+    WidgetNode measure(WidgetNode content) => UIBuilder.box(
+      onSize: (width, height) => lengths[index] = vertical ? height : width,
+      expand: owner._unboundedHeight ? 'width' : null,
+      child: content,
+    );
 
     // A row without an enabled handle must stay read-only. Ignore unrelated
     // draggables, including handles belonging to a nested reorderable list.
@@ -1375,7 +1378,14 @@ class _ReorderRow extends StatelessWidget {
       return child.children?.any(hasHandle) ?? false;
     }
 
-    if (!wholeRow && !hasHandle(node)) return node;
+    if (count < 2 || (!wholeRow && !hasHandle(node))) return measure(node);
+
+    // Let a tappable or selected tile share its label with the row's move
+    // actions. Keep the boundaries of embedded controls such as Remove.
+    final content = node.type == 'Box'
+        ? _withProps(node, {'semanticContainer': false})
+        : node;
+    final measured = measure(content);
     final bindings = EventBindings.required;
     final event = bindings.allocate();
     bindings.on(event, (data) {
@@ -1384,7 +1394,7 @@ class _ReorderRow extends StatelessWidget {
         onReorder(index, to);
       }
     });
-    return _withProps(node, {
+    return _withProps(measured, {
       'reorderEventId': event,
       'reorderIndex': index,
       'reorderCount': count,
@@ -1427,10 +1437,7 @@ class _ReorderRow extends StatelessWidget {
         width: vertical ? null : (open ? length : 0),
         height: vertical ? (open ? length : 0) : null,
       );
-      final measured = _Measured(
-        onSize: (size) => lengths[index] = vertical ? size.height : size.width,
-        child: child,
-      );
+      final measured = _NodeWidget(_measuredRow);
       final row = _ReorderScope(
         row: this,
         child: wholeRow ? draggable(measured) : measured,
