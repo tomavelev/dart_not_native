@@ -496,6 +496,52 @@ void main() {
     app.unmount();
   }, skip: !native);
 
+  testWidgets('a stretched row gives its nested scaffold the body height', (
+    tester,
+  ) async {
+    // Use the slot as a ruler. A short page must still place its bottom bar
+    // at the bottom of the viewport, even with no other tall child in the row.
+    const id = 'nested_footer';
+    final app = _EveryNodeApp(
+      () => UIBuilder.scaffold(
+        bodyScrolls: false,
+        body: UIBuilder.row(
+          crossAxisAlignment: 'stretch',
+          children: [
+            UIBuilder.expanded(
+              child: UIBuilder.scaffold(
+                bodyScrolls: false,
+                body: UIBuilder.column(
+                  children: [UIBuilder.text('Short page')],
+                ),
+                bottomBar: UIBuilder.bottomBar(
+                  child: flutterSlotNode(
+                    slotId: id,
+                    height: 40,
+                    builder: (_) => const Text('Footer'),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    app.mount(renderer);
+    addTearDown(app.unmount);
+    FlutterSlotRect? rect;
+    for (var i = 0; i < 40 && rect == null; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      rect = FlutterSlots.instance.rectOf(id);
+    }
+    expect(rect, isNotNull);
+    final view = tester.view;
+    final bottom =
+        (view.physicalSize.height - view.viewPadding.bottom) /
+        view.devicePixelRatio;
+    expect(rect!.y + rect.height, closeTo(bottom, 1));
+  }, skip: !Platform.isIOS);
+
   testWidgets('draws one of every node type', (tester) async {
     final errors = await drawErrors(_EveryNodeApp(_screenTree));
 
