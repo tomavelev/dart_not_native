@@ -428,6 +428,36 @@ class FlutterUIRenderer
         _ => wrap(built),
       };
 
+  // Put the existing popup portal around the trigger, not around the
+  // entire host. Only rebuild the path to the pressed button.
+  static WidgetNode? _attachPopup(
+    WidgetNode node,
+    String anchor,
+    WidgetNode menu,
+  ) {
+    if (node.props['popupMenuButton'] == true &&
+        node.props['popupAnchor'] == anchor) {
+      return WidgetNode(
+        type: 'Overlay',
+        props: const {},
+        children: [node, menu],
+      );
+    }
+    final children = node.children;
+    if (children == null) return null;
+    for (var i = 0; i < children.length; i++) {
+      final child = _attachPopup(children[i], anchor, menu);
+      if (child != null) {
+        return WidgetNode(
+          type: node.type,
+          props: node.props,
+          children: [...children]..[i] = child,
+        );
+      }
+    }
+    return null;
+  }
+
   Widget _buildNode(WidgetNode node, BuildContext context) {
     final p = node.props;
     final children = node.children ?? const <WidgetNode>[];
@@ -659,6 +689,15 @@ class FlutterUIRenderer
             ),
             child: buildNode(children.first, context),
           );
+        }
+        if (children.length == 2 &&
+            children.last.type == 'Dialog' &&
+            Overlay.maybeOf(context) != null) {
+          final anchor = children.last.props['popupAnchor'];
+          if (anchor is String) {
+            final tree = _attachPopup(children.first, anchor, children.last);
+            if (tree != null) return buildNode(tree, context);
+          }
         }
         // Later children on top, each given the whole area rather than
         // scrolling with the screen underneath.

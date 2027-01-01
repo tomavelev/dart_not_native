@@ -4,6 +4,63 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets(
+    'nested list tile menus anchor to the pressed button in a scrolling host',
+    (tester) async {
+      final selected = <int>[];
+      var taps = 0;
+      final app = d.hostApp(
+        d.Column(
+          mainAxisSize: d.MainAxisSize.min,
+          children: [
+            for (var i = 0; i < 2; i++)
+              d.ListTile(
+                title: d.Text('List $i'),
+                subtitle: const d.Text('1 item'),
+                onTap: () => taps++,
+                trailing: d.PopupMenuButton<int>(
+                  tooltip: 'Options $i',
+                  onSelected: selected.add,
+                  itemBuilder: (_) => [
+                    d.PopupMenuItem(value: i, child: d.Text('Rename $i')),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ListView(children: [NativeUIAppHost(app: app)]),
+          ),
+        ),
+      );
+      final trigger = find.byTooltip('Options 1');
+      final before = tester.getRect(trigger);
+      await tester.tap(trigger);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(trigger), before);
+      expect(
+        tester.getTopLeft(find.text('Rename 1')).dy,
+        greaterThanOrEqualTo(before.bottom),
+      );
+      await tester.tap(find.text('Rename 1'));
+      await tester.pumpAndSettle();
+      expect(selected, [1]);
+      expect(taps, 0);
+      await tester.tap(find.byTooltip('Options 0'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(10, 400));
+      await tester.pumpAndSettle();
+      expect(find.text('Rename 0'), findsNothing);
+      expect(selected, [1]);
+      await tester.tap(find.text('List 0'));
+      expect(taps, 1);
+    },
+  );
+
   testWidgets('checked popup rows expose their state and action together', (
     tester,
   ) async {

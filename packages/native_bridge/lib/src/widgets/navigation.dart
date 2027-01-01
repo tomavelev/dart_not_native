@@ -727,12 +727,27 @@ Future<T?> showMenu<T>({
   return picked?.value;
 }
 
+// Pair a popup with its own trigger even when several share a host.
+class _PopupPart extends Widget {
+  const _PopupPart(this.anchor, this.child);
+
+  final String anchor;
+  final Widget child;
+
+  @override
+  WidgetNode _render(_Owner owner) => _withProps(
+    owner._handOn(this, child)._render(owner),
+    {'popupAnchor': anchor},
+  );
+}
+
 /// The menu itself: a dialog of [items], completing with the entry tapped.
 Future<PopupMenuItem<T>?> _pickFromMenu<T>(
   BuildContext context,
   List<PopupMenuEntry<T>> items, {
   T? initialValue,
   String? title,
+  String? anchor,
   EdgeInsetsGeometry? menuPadding,
   double? elevation,
   Color? shadowColor,
@@ -771,10 +786,13 @@ Future<PopupMenuItem<T>?> _pickFromMenu<T>(
       for (final entry in items)
         if (entry is PopupMenuItem<T>) menuRow(entry) else entry,
     ];
-    SimpleDialog dialog(List<Widget> children) => SimpleDialog(
-      title: title == null ? null : Text(title),
-      children: children,
-    );
+    Widget dialog(List<Widget> children) {
+      final panel = SimpleDialog(
+        title: title == null ? null : Text(title),
+        children: children,
+      );
+      return anchor == null ? panel : _PopupPart(anchor, panel);
+    }
 
     // Keep the original dialog tree when the platform handles all styling.
     final styled =
@@ -822,8 +840,8 @@ Future<PopupMenuItem<T>?> _pickFromMenu<T>(
 /// A button that opens a menu of choices: the three dots of an app bar, or
 /// any [child] an app would rather show.
 ///
-/// The menu uses [showMenu]'s dialog. When the button is the root of a
-/// Flutter host, its menu opens beside it in the surrounding overlay.
+/// The menu uses [showMenu]'s dialog. In a Flutter host the menu opens
+/// beside the button in the surrounding overlay.
 /// [menuPadding], [constraints] and
 /// Material styling apply to the panel inside it. The platform controls
 /// placement, so [offset] and [position] have no effect.
@@ -910,7 +928,7 @@ class PopupMenuButton<T> extends StatelessWidget {
   final Clip clipBehavior;
   final bool useRootNavigator;
 
-  Future<void> _open(BuildContext context) async {
+  Future<void> _open(BuildContext context, String anchor) async {
     final items = itemBuilder(context);
     // Flutter opens nothing for an empty menu, and says nothing either.
     if (items.isEmpty) return;
@@ -918,6 +936,7 @@ class PopupMenuButton<T> extends StatelessWidget {
     final picked = await _pickFromMenu<T>(
       context,
       items,
+      anchor: anchor,
       initialValue: initialValue,
       menuPadding: menuPadding,
       elevation: elevation,
@@ -943,7 +962,12 @@ class PopupMenuButton<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     assert(_checkProperties(_ownerOf(context), this));
-    final open = enabled ? () => _open(context) : null;
+    final anchor = _ownerOf(context)._positionId('popup');
+    return _PopupPart(anchor, _button(context, anchor));
+  }
+
+  Widget _button(BuildContext context, String anchor) {
+    final open = enabled ? () => _open(context, anchor) : null;
     final child = this.child;
     if (child != null) {
       return Semantics(
