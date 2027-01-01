@@ -146,6 +146,7 @@ WidgetStateProperty<T?>? _all<T>(T? value) =>
 
 /// `styleFrom` for every button: Flutter's flat parameters as a [ButtonStyle].
 ButtonStyle _styleFrom({
+  bool useDisabledDefaults = false,
   Color? foregroundColor,
   Color? backgroundColor,
   Color? disabledForegroundColor,
@@ -167,7 +168,9 @@ ButtonStyle _styleFrom({
 }) {
   WidgetStateProperty<Color?>? colour(Color? enabled, Color? disabled) {
     if (enabled == null && disabled == null) return null;
-    if (disabled == null) return WidgetStatePropertyAll<Color?>(enabled);
+    if (disabled == null && !useDisabledDefaults) {
+      return WidgetStatePropertyAll<Color?>(enabled);
+    }
     return WidgetStateProperty.resolveWith<Color?>(
       (states) => states.contains(WidgetState.disabled) ? disabled : enabled,
     );
@@ -538,6 +541,8 @@ class FilledButton extends ButtonStyleButton {
     MaterialTapTargetSize? tapTargetSize,
     AlignmentGeometry? alignment,
   }) => _styleFrom(
+    // An enabled fill alone must not replace the disabled theme.
+    useDisabledDefaults: true,
     foregroundColor: foregroundColor,
     backgroundColor: backgroundColor,
     disabledForegroundColor: disabledForegroundColor,

@@ -72,4 +72,51 @@ void main() {
       expect(find.widgetWithText(ElevatedButton, 'Raised'), findsOneWidget);
     },
   );
+
+  testWidgets('disabled filled colors override only the requested states', (
+    tester,
+  ) async {
+    final app = d.hostApp(
+      d.Column(
+        children: [
+          d.FilledButton(
+            style: d.FilledButton.styleFrom(
+              disabledBackgroundColor: const d.Color(0xff223344),
+              disabledForegroundColor: const d.Color(0xffccddee),
+            ),
+            onPressed: null,
+            child: const d.Text('Busy'),
+          ),
+          d.FilledButton(
+            style: d.FilledButton.styleFrom(
+              backgroundColor: const d.Color(0xffba1a1a),
+              foregroundColor: const d.Color(0xffffffff),
+            ),
+            onPressed: null,
+            child: const d.Text('Waiting'),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: NativeUIAppHost(app: app)),
+      ),
+    );
+    ButtonStyle style(String label) => tester
+        .widget<FilledButton>(find.widgetWithText(FilledButton, label))
+        .style!;
+    const disabled = {WidgetState.disabled};
+    expect(
+      style('Busy').backgroundColor!.resolve(disabled),
+      const Color(0xff223344),
+    );
+    expect(
+      style('Busy').foregroundColor!.resolve(disabled),
+      const Color(0xffccddee),
+    );
+    // With only enabled colors, let Flutter apply its disabled theme.
+    expect(style('Waiting').backgroundColor?.resolve(disabled), isNull);
+    expect(style('Waiting').foregroundColor?.resolve(disabled), isNull);
+  });
 }
