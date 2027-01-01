@@ -1,0 +1,55 @@
+# entry: android=packages/native_bridge/test/support/keyboard_visibility.dart ios=packages/native_bridge/test/support/keyboard_visibility.dart
+# Only scroll to reach the initial control. After opening the keyboard the
+# renderer must reveal the helper and any new error without another swipe.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Keyboard visibility"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      text: "(?i)focus Form"
+    direction: DOWN
+- tapOn: "(?i)focus Form"
+- assertVisible: "(?i)dismiss Form"
+- waitForAnimationToEnd
+- assertVisible: "Form characters 0"
+- inputText: "a"
+- waitForAnimationToEnd
+- assertVisible: "(?s).*Form needs three letters.*Enter abc to continue.*"
+- tapOn: "(?i)dismiss Form"
+- assertVisible: "(?i)focus Form"
+- tapOn: "(?i)focus Form"
+- waitForAnimationToEnd
+- assertVisible: "(?s).*Form needs three letters.*Enter abc to continue.*"
+- inputText: "bc"
+- waitForAnimationToEnd
+- assertVisible: "Form characters 3"
+- tapOn: "(?i)dismiss Form"
+- assertVisible: "(?i)focus Form"
+
+- tapOn: "(?i)open sheet"
+- assertVisible: "Sheet start"
+- scrollUntilVisible:
+    element:
+      text: "(?i)focus Sheet"
+    direction: DOWN
+- tapOn: "(?i)focus Sheet"
+- assertVisible: "(?i)dismiss Sheet"
+- waitForAnimationToEnd
+- assertVisible: "Sheet characters 0"
+- inputText: "a"
+- waitForAnimationToEnd
+- assertVisible: "(?s).*Sheet needs three letters.*Enter abc to continue.*"
+- tapOn: "(?i)dismiss Sheet"
+- assertVisible: "(?i)focus Sheet"
+- tapOn: "(?i)focus Sheet"
+- waitForAnimationToEnd
+- assertVisible: "(?s).*Sheet needs three letters.*Enter abc to continue.*"
+- inputText: "bc"
+- waitForAnimationToEnd
+- assertVisible: "Sheet characters 3"
+- tapOn: "(?i)dismiss Sheet"
+- assertVisible: "(?i)focus Sheet"

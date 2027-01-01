@@ -144,6 +144,19 @@ a value greater than one to try it. On iOS these fields use a scrollable
 The [native keyboard flow](maestro/native/README.md#keyboard-actions)
 shows the focused field, the submitted value and the submission count.
 
+### Keeping a message above the keyboard
+
+In a scrolling Android or iOS form, use `InputDecoration.helperText` for a
+hint or live count and `errorText` for a validation message. The error
+replaces the helper. The renderer measures the field together with its
+label and message, including inside a bottom sheet. A separate `Text`
+below the field is outside that measurement.
+
+If the field already fits, the scroll position stays put. If the keyboard
+leaves too little space for the whole field, the editor takes priority,
+then the line with the caret. See the [short form and sheet
+check](maestro/native/README.md#keyboard-visibility).
+
 ### Choosing a field order
 
 Use `FocusTraversalGroup` and `FocusTraversalOrder` from

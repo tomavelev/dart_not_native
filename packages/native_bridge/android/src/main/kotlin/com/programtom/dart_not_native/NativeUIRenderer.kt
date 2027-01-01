@@ -88,6 +88,8 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.ancestors
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.updatePadding
 import androidx.core.widget.TextViewCompat
 import androidx.fragment.app.DialogFragment
@@ -1140,17 +1142,7 @@ class NativeUIRenderer(
                 // next pass if the post is beaten to it, so nothing is lost.
                 container.post {
                     container.updatePadding(bottom = overlap)
-                    // Once the shorter layout lands, put the focused field on
-                    // screen; the enclosing ScrollView answers by scrolling.
-                    container.post {
-                        val focused = container.findFocus() ?: return@post
-                        // A little margin below, so the field does not land
-                        // flush against the keyboard - the same 12 the iOS
-                        // side insets by.
-                        focused.requestRectangleOnScreen(
-                            Rect(0, 0, focused.width, focused.height + dp(12)), false
-                        )
-                    }
+                    revealFocusedField(container)
                 }
             }
         }
@@ -1161,12 +1153,66 @@ class NativeUIRenderer(
             container.post { reportViewport() }
             insets
         }
+        // adjustResize can change the available height without changing padding.
+        container.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop) revealFocusedField(container)
+        }
         // The insets listener fires on the window's terms; the layout listener
         // catches the resize itself, which is what arrives under adjustResize.
         container.viewTreeObserver.addOnGlobalLayoutListener {
             apply()
             reportViewport()
         }
+    }
+
+    // Measure after the scroll viewport and the field's caption have both
+    // been laid out. A live validator can grow the latter with the IME still up.
+    private fun revealFocusedField(container: View) {
+        val field = container.findFocus() as? EditText ?: return
+        field.doOnPreDraw {
+            if (!field.isFocused ||
+                ViewCompat.getRootWindowInsets(field)?.isVisible(WindowInsetsCompat.Type.ime()) != true
+            ) return@doOnPreDraw
+            val decoration = field.ancestors.firstOrNull {
+                it is TextInputLayout || it is PlainField
+            } as? View ?: field
+            // Explicit scroll views use NestedScrollView. Sheets and the
+            // scaffold's implicit scroller use the platform ScrollView.
+            for (parent in field.ancestors) {
+                if (parent is ScrollView || parent is VerticalScroller) {
+                    revealInScroll(parent as ViewGroup, field, decoration)
+                }
+            }
+        }
+    }
+
+    private fun revealInScroll(scroll: ViewGroup, field: EditText, decoration: View) {
+        val visible = Rect()
+        if (!scroll.getLocalVisibleRect(visible)) return
+        val target = Rect()
+        fun measure(view: View) {
+            view.getDrawingRect(target)
+            scroll.offsetDescendantRectToMyCoords(view, target)
+        }
+        measure(decoration)
+        // Prefer the editor, then the active line if the field is too tall.
+        if (target.height() > visible.height()) measure(field)
+        if (target.height() > visible.height()) {
+            val layout = field.layout ?: return
+            val line = layout.getLineForOffset(field.selectionEnd.coerceAtLeast(0))
+            val origin = target.top + field.totalPaddingTop - field.scrollY
+            target.top = origin + layout.getLineTop(line)
+            target.bottom = origin + layout.getLineBottom(line)
+        }
+        val dy = when {
+            target.bottom > visible.bottom -> target.bottom - visible.bottom
+            target.top < visible.top -> target.top - visible.top
+            else -> return
+        }
+        // ScrollView can still be animating toward just the editor after a
+        // resize. Replace that destination so it cannot hide the caption again.
+        if (scroll is ScrollView) scroll.smoothScrollBy(0, dy)
+        else scroll.scrollBy(0, dy)
     }
 
     // -------------------------------------------------------------------------
@@ -2140,11 +2186,14 @@ class NativeUIRenderer(
         // child-views:begin
         return when (node["type"]) {
             "Scaffold", "NavigationStack" -> scaffoldChildViews(view, node)
-            "Card" -> {
-                // The card's children live in its content column, after an
-                // optional title view.
-                val content = (view as? MaterialCardView)?.getChildAt(0) as? LinearLayout
-                    ?: return null
+            "Card", "BottomSheet" -> {
+                // Patch the content inside the scrolled sheet. Rebuilding the
+                // modal for a validator update loses scroll and editing state.
+                val content = when (view) {
+                    is MaterialCardView -> view.getChildAt(0) as? LinearLayout
+                    is ModalLayerFrame -> (view.getChildAt(1) as? SheetFrame)?.content
+                    else -> null
+                } ?: return null
                 val titleOffset = if (node["title"] != null) 1 else 0
                 if (content.childCount - titleOffset != kids.size) return null
                 (titleOffset until content.childCount).map { content.getChildAt(it) }
@@ -2498,16 +2547,10 @@ class NativeUIRenderer(
             val hintText = newNode["hint"] as? String ?: newNode["placeholder"] as? String
             layout.placeholderText = hintText?.ifEmpty { null }
         } else {
-            // The helper is a sibling view too, like the label and the error.
-            if (oldNode["helper"] != newNode["helper"]) return false
-            // The label and error are drawn as siblings here, so a change in
-            // whether they are present changes this field's own view tree -
-            // leave that to a rebuild. Everything else is patched on the live
-            // EditText, which keeps its focus, caret and keyboard.
-            if ((oldNode["label"] != null) != (newNode["label"] != null)) return false
             if (oldNode["label"] != newNode["label"]) return false
-            if ((oldNode["error"] != null) != (newNode["error"] != null)) return false
-            if (oldNode["error"] != newNode["error"]) return false
+            if (oldNode["helper"] != newNode["helper"] || oldNode["error"] != newNode["error"]) {
+                updatePlainCaption(view as? PlainField ?: return false, newNode)
+            }
         }
         if (oldNode["obscureText"] != newNode["obscureText"]) return false
         if (oldNode["maxLines"] != newNode["maxLines"] ||
@@ -2534,7 +2577,7 @@ class NativeUIRenderer(
         if (oldNode["cursorColor"] != newNode["cursorColor"]) tintCursor(field, newNode)
         // Only when one of them changed: this runs on every keystroke of a
         // bound field, and the value is the one prop that changes then.
-        if (listOf("helper", "prefixIcon", "suffixIcon", "suffixTooltip", "maxLength", "counterMaxLength", "textAlign")
+        if (listOf("helper", "error", "prefixIcon", "suffixIcon", "suffixTooltip", "maxLength", "counterMaxLength", "textAlign")
                 .any { oldNode[it] != newNode[it] }
         ) {
             styleField(newNode, layout, field)
@@ -4446,11 +4489,15 @@ class NativeUIRenderer(
      */
     private fun renderTextField(node: Map<*, *>): View {
         val label = node["label"] as? String
-        return if (label != null && node["floatingLabel"] != false) {
+        val decoration = if (label != null && node["floatingLabel"] != false) {
             floatingLabelField(node, label)
         } else {
             plainLabelField(node, label)
         }
+        decoration.addOnLayoutChangeListener { view, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop) revealFocusedField(view)
+        }
+        return decoration
     }
 
     private fun floatingLabelField(node: Map<*, *>, label: String): View {
@@ -4513,8 +4560,12 @@ class NativeUIRenderer(
         return layout
     }
 
+    private class PlainField(context: Context) : LinearLayout(context) {
+        var caption: TextView? = null
+    }
+
     private fun plainLabelField(node: Map<*, *>, label: String?): View {
-        val column = LinearLayout(activity).apply {
+        val column = PlainField(activity).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = matchWidth()
         }
@@ -4549,25 +4600,31 @@ class NativeUIRenderer(
         styleField(node, null, field)
         applyFieldLook(node, null, field)
 
+        updatePlainCaption(column, node)
+        return column
+    }
+
+    // Replace only the caption when switching styles. The editor keeps its
+    // selection, composing text and input connection throughout validation.
+    private fun updatePlainCaption(column: PlainField, node: Map<*, *>) {
         val error = node["error"] as? String
-        if (error != null) {
-            column.addView(AppCompatTextView(activity).apply {
-                text = error
+        val message = error ?: node["helper"] as? String
+        val previous = column.caption
+        if (previous != null && message != null && previous.tag == (error != null)) {
+            previous.text = message
+            return
+        }
+        if (previous != null) column.removeView(previous)
+        column.caption = message?.let {
+            AppCompatTextView(activity).apply {
+                tag = error != null
+                text = message
                 textSize = 12f
-                setTextColor(color(null, themeError))
-            }, matchWidth())
-        } else {
-            // The helper stands where the error would, and gives way to it.
-            (node["helper"] as? String)?.let { helper ->
-                column.addView(AppCompatTextView(activity).apply {
-                    text = helper
-                    textSize = 12f
-                    setTextColor(color(null, themeTextSecondary))
-                    applyTextStyle(this, node["helperStyle"])
-                }, matchWidth())
+                setTextColor(color(null, if (error == null) themeTextSecondary else themeError))
+                if (error == null) applyTextStyle(this, node["helperStyle"])
+                column.addView(this, matchWidth())
             }
         }
-        return column
     }
 
     /**
@@ -4653,6 +4710,7 @@ class NativeUIRenderer(
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
             })
             field.setOnFocusChangeListener { _, hasFocus ->
+                if (hasFocus) revealFocusedField(field)
                 // A focus change the renderer itself caused is not a user action.
                 if (restoringFocus) return@setOnFocusChangeListener
                 val suffix = if (hasFocus) "focus" else "blur"
@@ -5003,7 +5061,9 @@ class NativeUIRenderer(
             return
         }
 
-        layout.helperText = node["helper"] as? String
+        // Setting helperText during an error transition hides Material's
+        // validation message when the helper is a live character count.
+        if (node["error"] == null) layout.helperText = node["helper"] as? String
         // Flutter shows the count under a field with a limit; so does this.
         val counterLimit = (node["counterMaxLength"] as? Number)?.toInt() ?: maxLength
         layout.isCounterEnabled = counterLimit != null
@@ -5953,6 +6013,7 @@ class NativeUIRenderer(
         val radius = dp(28).toFloat()
         val sheet = SheetFrame(
             activity,
+            content = content,
             maxWidth = dp(640),
             maxHeightFraction = 0.9f,
             canScrollUp = { scroll.canScrollVertically(-1) },
@@ -8130,6 +8191,7 @@ class NativeUIRenderer(
      */
     private class SheetFrame(
         context: Context,
+        val content: LinearLayout,
         maxWidth: Int,
         maxHeightFraction: Float,
         private val canScrollUp: () -> Boolean,

@@ -28,10 +28,6 @@ appId: ${APP_ID}
 - assertVisible: "Characters: 0"
 - tapOn: "Message"
 - inputText: "hello"
-- scrollUntilVisible:
-    element:
-      text: "Characters: 5"
-    direction: DOWN
 - assertVisible: "Characters: 5"
 
 # And a field the app validates answers while it is being typed into.
@@ -39,6 +35,7 @@ appId: ${APP_ID}
     element:
       text: "Email Address"
     direction: UP
+    centerElement: true
 - tapOn: "Email Address"
 - inputText: "not-an-email"
 # The validator answers while the field is still being typed into, and the

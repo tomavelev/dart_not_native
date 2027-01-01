@@ -19,15 +19,19 @@ appId: ${APP_ID}
 - tapOn:
     id: "message_field"
 - inputText: "hello"
-- scrollUntilVisible:
-    element:
-      text: "Characters: 5"
-    direction: DOWN
+- assertVisible: "Characters: 5"
 
+# Start validation with the keyboard down. On a short iPhone a swipe from
+# the message editor toward the email field can land on the keyboard.
+- launchApp
+- extendedWaitUntil:
+    visible: "TextInput Showcase"
+    timeout: 20000
 - scrollUntilVisible:
     element:
       id: "email_field"
-    direction: UP
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "email_field"
 - inputText: "not-an-email"

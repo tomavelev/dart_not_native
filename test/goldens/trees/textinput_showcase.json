@@ -318,15 +318,8 @@
                         "controllerId": 3,
                         "valueVersion": 0,
                         "maxLines": 3,
-                        "textInputAction": "newline"
-                      },
-                      "children": null
-                    },
-                    {
-                      "type": "Text",
-                      "props": {
-                        "content": "Characters: 0",
-                        "id": "message_count"
+                        "textInputAction": "newline",
+                        "helper": "Characters: 0"
                       },
                       "children": null
                     }
