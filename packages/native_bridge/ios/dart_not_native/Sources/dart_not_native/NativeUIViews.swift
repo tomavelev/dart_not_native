@@ -2975,6 +2975,47 @@ final class DnnAppBarView: UIView {
 
 // MARK: - Text field
 
+/// The same decoration surrounds a single-line field or a multiline editor
+/// with its accessories. The underline stays outside scrolling content.
+final class DnnFieldOutline {
+  let kind: String
+  let radius: CGFloat
+  let lines: [String: (UIColor, CGFloat)]
+  private weak var underline: UIView?
+
+  init(kind: String, radius: CGFloat, lines: [String: (UIColor, CGFloat)]) {
+    self.kind = kind
+    self.radius = radius
+    self.lines = lines
+  }
+
+  func paint(on view: UIView, enabled: Bool, focused: Bool, error: Bool) {
+    let state = !enabled ? "disabled" : error ? "error" : focused ? "focused" : "rest"
+    guard let (color, width) = lines[state] ?? lines["rest"] else { return }
+    view.layer.borderWidth = 0
+    view.layer.cornerRadius = 0
+    switch kind {
+    case "none":
+      break
+    case "outline":
+      view.layer.borderWidth = width
+      view.layer.borderColor = color.cgColor
+      view.layer.cornerRadius = radius
+      view.layer.masksToBounds = true
+    default:
+      let line = underline ?? UIView()
+      if line.superview == nil {
+        line.isUserInteractionEnabled = false
+        line.autoresizingMask = [.flexibleWidth, .flexibleTopMargin]
+        view.addSubview(line)
+        underline = line
+      }
+      line.frame = CGRect(x: 0, y: view.bounds.height - width, width: view.bounds.width, height: width)
+      line.backgroundColor = color
+    }
+  }
+}
+
 /// A text field that can keep its text clear of its edges.
 ///
 /// UIKit's field has room inside it only while it wears one of UIKit's own
@@ -3008,14 +3049,7 @@ final class DnnTextField: UITextField {
     }
   }
 
-  /// The line under a field that is underlined; kept so it is made once.
-  private var underline: UIView?
-
-  /// The outline the app gave the field - `none`, `outline` or `underline`,
-  /// and how round - and its colour and width in each state it named
-  /// (`rest`, `focused`, `error`, `disabled`). Nil keeps UIKit's box.
-  var outline: (kind: String, radius: CGFloat)? { didSet { paintOutline() } }
-  var lines: [String: (UIColor, CGFloat)] = [:] { didSet { paintOutline() } }
+  var outline: DnnFieldOutline? { didSet { paintOutline() } }
 
   /// Whether the field is showing an error, which its outline says too.
   var inError = false { didSet { if inError != oldValue { paintOutline() } } }
@@ -3034,42 +3068,8 @@ final class DnnTextField: UITextField {
     return resigned
   }
 
-  /// Draws the outline in the colour and width of the state the field is in.
   private func paintOutline() {
-    guard let outline, let rest = lines["rest"] else { return }
-    let state =
-      !isEnabled ? "disabled" : inError ? "error" : isFirstResponder ? "focused" : "rest"
-    let (color, width) = lines[state] ?? rest
-    layer.borderWidth = 0
-    layer.cornerRadius = 0
-    setUnderline(color: nil, width: 0)
-    switch outline.kind {
-    case "none":
-      break
-    case "outline":
-      layer.borderWidth = width
-      layer.borderColor = color.cgColor
-      layer.cornerRadius = outline.radius
-      layer.masksToBounds = true
-    default:
-      // A line under the field - and under one that is only filled, which
-      // is how Material draws a filled field.
-      setUnderline(color: color, width: width)
-    }
-  }
-
-  /// Draws, or takes away, a line along the bottom edge.
-  func setUnderline(color: UIColor?, width: CGFloat) {
-    underline?.removeFromSuperview()
-    underline = nil
-    guard let color else { return }
-    let line = UIView(
-      frame: CGRect(x: 0, y: bounds.height - width, width: bounds.width, height: width))
-    line.backgroundColor = color
-    line.isUserInteractionEnabled = false
-    line.autoresizingMask = [.flexibleWidth, .flexibleTopMargin]
-    addSubview(line)
-    underline = line
+    outline?.paint(on: self, enabled: isEnabled, focused: isFirstResponder, error: inError)
   }
 
   // From the bounds themselves, each of the three: UIKit works the

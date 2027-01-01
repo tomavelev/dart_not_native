@@ -75,3 +75,13 @@ appId: ${APP_ID}
 - assertVisible: "Lines 2"
 - assertVisible: "Focus newline"
 - assertVisible: "Submits 9 from emergencyCall i"
+
+# iOS exposes the suffix as a button. Android exposes an accessibility action.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Lock message"
+      - assertVisible: "Message locked"
+      - assertVisible: "Focus none"
+      - assertVisible: "Submits 9 from emergencyCall i"

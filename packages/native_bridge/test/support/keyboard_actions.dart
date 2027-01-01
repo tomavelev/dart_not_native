@@ -30,14 +30,35 @@ class _KeyboardActionsState extends State<KeyboardActions> {
   String last = 'none';
   String focused = 'none';
   int lines = 1;
+  bool locked = false;
+  final message = TextEditingController();
+
+  @override
+  void dispose() {
+    message.dispose();
+    super.dispose();
+  }
 
   Widget field(TextInputAction action) {
     final name = action.name;
+    final multiline = action == TextInputAction.newline;
     return TextField(
       key: ValueKey(name),
-      decoration: InputDecoration(hintText: 'Field $name'),
+      controller: multiline ? message : null,
+      enabled: !multiline || !locked,
+      decoration: InputDecoration(
+        hintText: 'Field $name',
+        prefixIcon: multiline ? const Icon(Icons.edit) : null,
+        suffixIcon: multiline
+            ? IconButton(
+                tooltip: 'Lock message',
+                icon: const Icon(Icons.lock),
+                onPressed: () => setState(() => locked = true),
+              )
+            : null,
+      ),
       textInputAction: action,
-      maxLines: action == TextInputAction.newline ? 3 : 1,
+      maxLines: multiline ? 3 : 1,
       autocorrect: false,
       onFocus: () => setState(() => focused = name),
       onBlur: () {
@@ -47,7 +68,7 @@ class _KeyboardActionsState extends State<KeyboardActions> {
         submissions++;
         last = '$name $value';
       }),
-      onChanged: action == TextInputAction.newline
+      onChanged: multiline
           ? (value) => setState(() => lines = value.split('\n').length)
           : null,
     );
@@ -61,7 +82,7 @@ class _KeyboardActionsState extends State<KeyboardActions> {
         children: [
           Text('Focus $focused'),
           Text('Submits $submissions from $last'),
-          Text('Lines $lines'),
+          Text(locked ? 'Message locked' : 'Lines $lines'),
           if (page == 0) ...[
             field(TextInputAction.next),
             const TextField(
@@ -78,6 +99,8 @@ class _KeyboardActionsState extends State<KeyboardActions> {
               page = (page + 1) % (actions.length + 1);
               focused = 'none';
               lines = 1;
+              locked = false;
+              message.clear();
             }),
             child: const Text('Change action'),
           ),

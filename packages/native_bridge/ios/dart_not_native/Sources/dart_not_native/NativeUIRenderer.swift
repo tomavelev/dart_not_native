@@ -2120,7 +2120,7 @@ class NativeUIRenderer {
          !valueEqual(oldNode["enableSuggestions"], newNode["enableSuggestions"])) {
         field.reloadInputViews()
       }
-    } else if let suffix = (field as? UITextField)?.rightView as? UIButton {
+    } else if let suffix = field.suffixButton {
       // Only the suffix is a button; the prefix is a picture and sends nothing.
       bindings[suffix.hash] = newNode
     }
@@ -4275,7 +4275,7 @@ class NativeUIRenderer {
     }
 
     let field: NativeEditor
-    let hint = node["hint"] as? String ?? node["placeholder"] as? String
+    let editorView: UIView
     let lines = (node["maxLines"] as? NSNumber)?.intValue ?? 1
     if lines > 1, node["obscureText"] as? Bool != true {
       let area = DnnTextArea()
@@ -4283,10 +4283,16 @@ class NativeUIRenderer {
       area.font = dnnFont(size: number(node["fontSize"]) ?? 17,
                           weight: number(node["fontWeight"]) ?? 400, family: nil, italic: false)
       area.textColor = statedColor(node["textColor"]) ?? .label
-      area.backgroundColor = statedColor(node["fillColor"]) ?? .secondarySystemBackground
-      area.layer.cornerRadius = number(node["borderRadius"]) ?? 6
-      area.layer.borderWidth = number(node["borderWidth"]) ?? 0.5
-      area.layer.borderColor = (statedColor(node["borderColor"]) ?? .separator).cgColor
+      // Icons belong beside the scrolling text. Keep them stationary and
+      // expose the suffix as its own accessible button.
+      let row = UIStackView(arrangedSubviews: [area])
+      row.alignment = .center
+      area.backgroundColor = .clear
+      row.backgroundColor = .secondarySystemBackground
+      row.layer.cornerRadius = 6
+      row.layer.borderWidth = 0.5
+      row.layer.borderColor = UIColor.separator.cgColor
+      editorView = row
       if let padding = node["contentPadding"] as? [NSNumber], padding.count == 4 {
         area.textContainerInset = UIEdgeInsets(
           top: CGFloat(truncating: padding[1]),
@@ -4301,12 +4307,13 @@ class NativeUIRenderer {
       field = area
     } else {
       let single = DnnTextField()
-      single.placeholder = hint
+      editorView = single
       single.isSecureTextEntry = node["obscureText"] as? Bool ?? false
       single.borderStyle = .roundedRect
       applyFieldLook(single, node)
       field = single
     }
+    decorateField(field, in: editorView, node)
     field.editValue = node["initialValue"] as? String ?? ""
     applySelection(field, node)
     field.isEnabled = !(node["enabled"] as? Bool == false)
@@ -4315,14 +4322,9 @@ class NativeUIRenderer {
       field.tintColor = color(node["cursorColor"], fallback: themePrimary)
     }
     configureField(field, node)
-    // A field's own name. UIKit falls back to the placeholder, which is the
-    // right answer only when there is no label drawn above it.
-    field.accessibilityLabel =
-      node["label"] as? String ?? node["hint"] as? String
-        ?? node["placeholder"] as? String
     // Why it is refusing, for a reader that cannot see the red text below.
     field.accessibilityHint = node["error"] as? String
-    stack.addArrangedSubview(field)
+    stack.addArrangedSubview(editorView)
 
     if let eventId = node["eventId"] as? String {
       // Names the field so its focus and caret can be restored to the view the
@@ -4390,13 +4392,7 @@ class NativeUIRenderer {
     return (statedColor(given["color"]), font)
   }
 
-  /// The look the app gave a field: the style of what is typed, what the
-  /// field is filled with, its outline and the room inside it. A field that
-  /// states none of it keeps UIKit's rounded box.
-  ///
-  /// UIKit's own borders take no colour and no fill, so a field with a fill
-  /// or an outline of the app's wears none of them and is drawn here: the
-  /// layer is the box, a view along the bottom is the underline.
+  /// Apply the text style and padding to a single-line field.
   private func applyFieldLook(_ field: DnnTextField, _ node: [String: Any]) {
     if let ink = statedColor(node["textColor"]) { field.textColor = ink }
     if node["fontSize"] != nil || node["fontWeight"] != nil {
@@ -4404,37 +4400,6 @@ class NativeUIRenderer {
         size: number(node["fontSize"]) ?? 17,
         weight: number(node["fontWeight"]) ?? 400,
         family: nil, italic: false)
-    }
-    let fill = statedColor(node["fillColor"])
-    let kind = node["border"] as? String
-    if fill != nil || kind != nil {
-      let line =
-        statedColor(node["borderColor"])
-        ?? color(themeTextSecondary, fallback: themeTextSecondary)
-      let width = number(node["borderWidth"]) ?? 1
-      field.borderStyle = .none
-      field.backgroundColor = fill
-      // The outline at rest, and in each state the app gave one of its own;
-      // the field redraws it as it gains and loses focus.
-      var lines: [String: (UIColor, CGFloat)] = ["rest": (line, width)]
-      for state in ["focused", "error", "disabled"] {
-        if let stated = statedColor(node["\(state)BorderColor"]) {
-          lines[state] = (stated, number(node["\(state)BorderWidth"]) ?? width)
-        }
-      }
-      field.inError = node["error"] != nil
-      field.lines = lines
-      field.outline = (kind ?? "underline", number(node["borderRadius"]) ?? 4)
-      // The room UIKit's border gave the text went with the border.
-      field.insets = UIEdgeInsets(top: 10, left: 12, bottom: 10, right: 12)
-    }
-    // The hint in the colour, size and weight the app gave it.
-    let (hintColor, hintFont) = textStyle(node["hintStyle"], size: field.font?.pointSize ?? 17)
-    if hintColor != nil || hintFont != nil, let hint = field.placeholder {
-      var attributes: [NSAttributedString.Key: Any] = [:]
-      if let hintColor { attributes[.foregroundColor] = hintColor }
-      if let hintFont { attributes[.font] = hintFont }
-      field.attributedPlaceholder = NSAttributedString(string: hint, attributes: attributes)
     }
     if let padding = node["contentPadding"] as? [NSNumber], padding.count == 4 {
       let rtl = isRTL
@@ -4446,15 +4411,57 @@ class NativeUIRenderer {
     }
   }
 
+  /// Use the native border unless the app supplies its own fill or outline.
+  /// For multiline fields the border surrounds the editor and its icons.
+  private func decorateField(_ field: NativeEditor, in view: UIView, _ node: [String: Any]) {
+    let fill = statedColor(node["fillColor"])
+    let kind = node["border"] as? String
+    if fill != nil || kind != nil {
+      let line =
+        statedColor(node["borderColor"])
+        ?? color(themeTextSecondary, fallback: themeTextSecondary)
+      let width = number(node["borderWidth"]) ?? 1
+      view.backgroundColor = fill
+      // The outline at rest, and in each state the app gave one of its own;
+      // the field redraws it as it gains and loses focus.
+      var lines: [String: (UIColor, CGFloat)] = ["rest": (line, width)]
+      for state in ["focused", "error", "disabled"] {
+        if let stated = statedColor(node["\(state)BorderColor"]) {
+          lines[state] = (stated, number(node["\(state)BorderWidth"]) ?? width)
+        }
+      }
+      if let single = field as? DnnTextField {
+        single.borderStyle = .none
+        if single.insets == nil {
+          single.insets = UIEdgeInsets(top: 10, left: 12, bottom: 10, right: 12)
+        }
+      }
+      field.inError = node["error"] != nil
+      field.outline = DnnFieldOutline(
+        kind: kind ?? "underline", radius: number(node["borderRadius"]) ?? 4, lines: lines)
+    }
+  }
+
   private func configureField(_ field: NativeEditor, _ node: [String: Any]) {
     configureTyping(field, node)
+    configureIcons(field, node)
+    let hint = node["hint"] as? String ?? node["placeholder"] as? String
     if let field = field as? UITextField {
       setReturnKey(field, node)
-      configureIcons(field, node)
+      field.placeholder = hint
+      let (hintColor, hintFont) = textStyle(node["hintStyle"], size: field.font?.pointSize ?? 17)
+      if hintColor != nil || hintFont != nil, let hint {
+        var attributes: [NSAttributedString.Key: Any] = [:]
+        if let hintColor { attributes[.foregroundColor] = hintColor }
+        if let hintFont { attributes[.font] = hintFont }
+        field.attributedPlaceholder = NSAttributedString(string: hint, attributes: attributes)
+      }
     } else if let area = field as? DnnTextArea {
       area.returnKeyType = .default
-      area.hint.text = node["hint"] as? String ?? node["placeholder"] as? String
+      area.hint.text = hint
+      area.hint.textAlignment = area.textAlignment
     }
+    field.accessibilityLabel = node["label"] as? String ?? hint
   }
 
   private func setReturnKey(_ field: UITextField, _ node: [String: Any]) {
@@ -4508,7 +4515,8 @@ class NativeUIRenderer {
     field.textAlignment = textAlignment(node["textAlign"])
   }
 
-  private func configureIcons(_ field: UITextField, _ node: [String: Any]) {
+  private func configureIcons(_ field: NativeEditor, _ node: [String: Any]) {
+    if let old = field.suffixButton { bindings.removeValue(forKey: old.hash) }
     let quiet = color(themeTextSecondary, fallback: themeTextSecondary)
     // The prefix sits where the text starts and the suffix where it ends. A
     // field turned right to left (`semanticContentAttribute`) shows its
@@ -4535,12 +4543,21 @@ class NativeUIRenderer {
       bindings[button.hash] = node
       suffix = button
     }
-    let left = prefix
-    let right = suffix
-    field.leftView = left
-    field.leftViewMode = left == nil ? .never : .always
-    field.rightView = right
-    field.rightViewMode = right == nil ? .never : .always
+    if let single = field as? UITextField {
+      single.leftView = prefix
+      single.leftViewMode = prefix == nil ? .never : .always
+      single.rightView = suffix
+      single.rightViewMode = suffix == nil ? .never : .always
+    } else if let area = field as? DnnTextArea, let row = area.superview as? UIStackView {
+      for old in row.arrangedSubviews where old !== area { old.removeFromSuperview() }
+      if let prefix { row.insertArrangedSubview(prefix, at: 0) }
+      if let suffix { row.addArrangedSubview(suffix) }
+      area.suffixButton?.isEnabled = area.isEnabled
+      for icon in [prefix, suffix].compactMap({ $0 }) {
+        icon.widthAnchor.constraint(equalToConstant: 36).isActive = true
+        icon.heightAnchor.constraint(equalToConstant: 36).isActive = true
+      }
+    }
   }
 
   /// Shows the helper under a field, unless an error is being shown instead.
@@ -4592,7 +4609,7 @@ class NativeUIRenderer {
     label.text = message
     label.isHidden = message == nil
     field.accessibilityHint = message
-    (field as? DnnTextField)?.inError = message != nil
+    field.inError = message != nil
   }
 
   private func findErrorLabel(_ view: UIView) -> TextFieldErrorLabel? {
@@ -7633,6 +7650,9 @@ private class PaddedLabel: UILabel {
 /// Selectable labels are also UITextViews, but never editors.
 private protocol NativeEditor: UITextInput where Self: UIView {
   var editValue: String { get set }
+  var suffixButton: UIButton? { get }
+  var outline: DnnFieldOutline? { get set }
+  var inError: Bool { get set }
   var isEnabled: Bool { get set }
   var onTab: ((Int) -> Void)? { get set }
   var textAlignment: NSTextAlignment { get set }
@@ -7646,6 +7666,7 @@ private protocol NativeEditor: UITextInput where Self: UIView {
 }
 
 extension DnnTextField: NativeEditor {
+  var suffixButton: UIButton? { rightView as? UIButton }
   var editValue: String {
     get { text ?? "" }
     set { text = newValue }
@@ -7654,7 +7675,14 @@ extension DnnTextField: NativeEditor {
 
 private final class DnnTextArea: UITextView, NativeEditor {
   let hint = UILabel()
+  var outline: DnnFieldOutline? { didSet { paintOutline() } }
+  var inError = false { didSet { if oldValue != inError { paintOutline() } } }
   var onTab: ((Int) -> Void)?
+
+  func paintOutline() {
+    guard let row = superview else { return }
+    outline?.paint(on: row, enabled: isEnabled, focused: isFirstResponder, error: inError)
+  }
 
   override var keyCommands: [UIKeyCommand]? {
     guard onTab != nil else { return super.keyCommands }
@@ -7665,10 +7693,17 @@ private final class DnnTextArea: UITextView, NativeEditor {
     onTab?(command.modifierFlags.contains(.shift) ? -1 : 1)
   }
 
+  var suffixButton: UIButton? {
+    (superview as? UIStackView)?.arrangedSubviews.last as? UIButton
+  }
+
   var isEnabled: Bool {
     get { isUserInteractionEnabled }
     set {
+      if !newValue && isFirstResponder { resignFirstResponder() }
       isUserInteractionEnabled = newValue
+      suffixButton?.isEnabled = newValue
+      paintOutline()
       if newValue { accessibilityTraits.remove(.notEnabled) }
       else { accessibilityTraits.insert(.notEnabled) }
     }
@@ -7723,6 +7758,7 @@ private class TextFieldDelegate: NSObject, UITextFieldDelegate, UITextViewDelega
   }
 
   private func shouldBegin(_ textField: NativeEditor) -> Bool {
+    guard textField.isEnabled else { return false }
     guard let node = nodeFor?(textField) else { return true }
     if node["tappable"] as? Bool == true { onTap?(textField) }
     return !(node["readOnly"] as? Bool ?? false)
@@ -7750,11 +7786,15 @@ private class TextFieldDelegate: NSObject, UITextFieldDelegate, UITextViewDelega
   }
 
   func textViewDidBeginEditing(_ view: UITextView) {
-    if let area = view as? DnnTextArea { onEdit?(area, "focus") }
+    guard let area = view as? DnnTextArea else { return }
+    area.paintOutline()
+    onEdit?(area, "focus")
   }
 
   func textViewDidEndEditing(_ view: UITextView) {
-    if let area = view as? DnnTextArea { onEdit?(area, "blur") }
+    guard let area = view as? DnnTextArea else { return }
+    area.paintOutline()
+    onEdit?(area, "blur")
   }
 
   private func accepts(_ textField: NativeEditor, _ range: NSRange, _ string: String) -> Bool {
