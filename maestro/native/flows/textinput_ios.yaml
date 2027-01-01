@@ -2,9 +2,8 @@
 #
 # entry: ios=lib/main_native_textinput.dart
 #
-# The same round trip as the Android flow, with iOS's own field: the label is
-# drawn above the box rather than floating in it, so the field is tapped by its
-# placeholder.
+# UITextView exposes its label and ID. The placeholder is drawn inside
+# the editor and is not a separate accessibility element.
 appId: ${APP_ID}
 ---
 - launchApp:
@@ -12,13 +11,25 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: "TextInput Showcase"
     timeout: 20000
-- assertVisible: "Characters: 0"
+- scrollUntilVisible:
+    element:
+      text: "Characters: 0"
+    direction: DOWN
 
-- tapOn: "Enter your message..."
+- tapOn:
+    id: "message_field"
 - inputText: "hello"
-- assertVisible: "Characters: 5"
+- scrollUntilVisible:
+    element:
+      text: "Characters: 5"
+    direction: DOWN
 
-- tapOn: "user@example.com"
+- scrollUntilVisible:
+    element:
+      id: "email_field"
+    direction: UP
+- tapOn:
+    id: "email_field"
 - inputText: "not-an-email"
 # The validator answers while the field is still being typed into, and the
 # message is drawn by the field itself.
