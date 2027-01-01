@@ -64,12 +64,22 @@ tags:
     id: email_status
     text: "✅ Email valid"
 
+# The form scrolls inside the fixed scaffold. Swipe within the form,
+# since scrolling the browser window can leave this section off screen.
+- runFlow:
+    when:
+      notVisible:
+        text: "Characters: 0"
+    commands:
+      - swipe:
+          start: 50%, 87%
+          end: 50%, 25%
+          duration: 450
+      - waitForAnimationToEnd
+
 # Password strength
-- scrollUntilVisible:
-    element:
-      id: password_status
-    direction: DOWN
-    timeout: 20000
+- assertVisible:
+    id: password_status
 - tapOn:
     id: password_field
 - inputText: "short"
@@ -77,18 +87,13 @@ tags:
     id: password_status
     text: "Strength: Weak"
 - assertVisible: "Password must be at least 8 characters"
-- inputText: "erlonger1"
+- inputText: "er1"
 - assertVisible:
     id: password_status
     text: "Strength: Medium"
 - assertNotVisible: "Password must be at least 8 characters"
 
 # Multi-line input counts characters
-- scrollUntilVisible:
-    element:
-      text: "Characters: 0"
-    direction: DOWN
-    timeout: 20000
 - assertVisible:
     text: "Characters: 0"
 - tapOn:
@@ -97,20 +102,24 @@ tags:
 - assertVisible:
     text: "Characters: 5"
 
-# The disabled field cannot be typed into
-- scrollUntilVisible:
-    element:
-      id: disabled_field
-    direction: DOWN
-    timeout: 20000
-- assertVisible: "Cannot edit this field"
+# Bring the disabled field and event log into the same viewport.
+- runFlow:
+    when:
+      notVisible:
+        id: log_0
+    commands:
+      - swipe:
+          start: 50%, 87%
+          end: 50%, 33%
+          duration: 450
+      - waitForAnimationToEnd
+- assertVisible:
+    id: disabled_field
+- assertVisible: "Disabled value"
 
 # Event log and Validate All
-- scrollUntilVisible:
-    element:
-      id: validate_all
-    direction: DOWN
-    timeout: 20000
+- assertVisible:
+    id: validate_all
 - assertVisible:
     id: log_0
     text: "• Name submitted: Ada"
