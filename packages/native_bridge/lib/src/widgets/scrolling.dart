@@ -1737,14 +1737,15 @@ class ListTile extends Widget {
     this.enabled = true,
     this.onTap,
     this.onLongPress,
-    this.selected = false,
+    bool? selected,
     this.tileColor,
     this.selectedTileColor,
     this.horizontalTitleGap,
     this.minVerticalPadding,
     this.minLeadingWidth,
     this.internalAddSemanticForOnTap = true,
-  });
+  }) : _semanticSelected = selected,
+       selected = selected ?? false;
   final Widget? leading;
   final Widget? title;
   final Widget? subtitle;
@@ -1771,7 +1772,10 @@ class ListTile extends Widget {
   final VoidCallback? onLongPress;
 
   /// Draws the title and icons in the primary colour.
+  /// Omit this argument for ordinary actions. Pass false for an unselected
+  /// choice so screen readers can distinguish it from an ordinary action.
   final bool selected;
+  final bool? _semanticSelected;
   final Color? tileColor;
   final Color? selectedTileColor;
   final double? horizontalTitleGap;
@@ -1834,9 +1838,7 @@ class ListTile extends Widget {
       onTap: tap == null || !enabled ? null : (_, _) => tap(),
       onLongPress: hold == null || !enabled ? null : (_, _) => hold(),
       ripple: enabled && (tap != null || hold != null),
-      // The chosen row of a list of choices says so; its colour alone does
-      // not reach a screen reader.
-      selected: selected ? true : null,
+      selected: _semanticSelected,
       id: _idOf(key),
       child: UIBuilder.row(
         // The row is the tile's width, so the title takes what the leading
@@ -2081,7 +2083,7 @@ class CheckboxListTile extends StatelessWidget {
         trailing: leads ? secondary : control,
         isThreeLine: isThreeLine,
         dense: dense,
-        selected: selected,
+        selected: selected ? true : null,
         enabled: changed != null,
         contentPadding: contentPadding,
         tileColor: tileColor,
@@ -2162,7 +2164,7 @@ class SwitchListTile extends StatelessWidget {
         trailing: leads ? secondary : control,
         isThreeLine: isThreeLine,
         dense: dense,
-        selected: selected,
+        selected: selected ? true : null,
         enabled: changed != null,
         contentPadding: contentPadding,
         tileColor: tileColor,
@@ -2230,7 +2232,7 @@ class RadioListTile<T> extends StatelessWidget {
       trailing: trails ? control : secondary,
       isThreeLine: isThreeLine,
       dense: dense,
-      selected: selected,
+      selected: selected ? true : null,
       enabled: changed != null,
       contentPadding: contentPadding,
       tileColor: tileColor,
