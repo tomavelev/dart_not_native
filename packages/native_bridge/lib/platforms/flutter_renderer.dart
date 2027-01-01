@@ -1512,6 +1512,20 @@ class FlutterUIRenderer
         ),
         child: label,
       ),
+      'primary' when p['materialFilled'] == true => FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: color,
+          foregroundColor: foreground ?? _textOn(color),
+          // The node carries colors resolved for its current state.
+          disabledBackgroundColor: p['disabled'] == true ? stated : null,
+          disabledForegroundColor: p['disabled'] == true ? foreground : null,
+          minimumSize: minimumSize,
+          padding: padding,
+          textStyle: textStyle,
+        ),
+        child: label,
+      ),
       _ => ElevatedButton(
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
