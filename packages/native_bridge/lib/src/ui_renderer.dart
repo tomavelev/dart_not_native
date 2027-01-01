@@ -492,11 +492,15 @@ class UIBuilder {
   /// surface, raised, with the primary for its label). They are what
   /// the widget layer's `ElevatedButton.styleFrom(padding:, minimumSize:,
   /// textStyle:)` turns into, which is how a Flutter-shaped app asks.
+  ///
+  /// [materialFilled] identifies a Flutter FilledButton within the primary
+  /// variant, which also carries elevated buttons with an explicit fill.
   static WidgetNode button({
     required String label,
     String? eventId,
     void Function()? onPressed,
     String variant = 'primary',
+    bool materialFilled = false,
     String size = 'md',
     String? color,
     double? minHeight,
@@ -522,6 +526,7 @@ class UIBuilder {
         'label': label,
         if (eventId != null) 'eventId': eventId,
         'variant': variant,
+        if (materialFilled) 'materialFilled': true,
         if (size != 'md') 'size': size,
         if (color != null) 'color': color,
         if (minHeight != null) 'minHeight': minHeight,

@@ -278,6 +278,7 @@ abstract class ButtonStyleButton extends Widget {
         label: label,
         onPressed: onPressed,
         variant: _variantIn(_themeOf(owner), background),
+        materialFilled: this is FilledButton && _variant == 'primary',
         color: background?._hex,
         foregroundColor: foreground?._hex,
         // A button's padding is symmetric in the protocol, so one edge of
