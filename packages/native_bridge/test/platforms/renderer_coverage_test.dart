@@ -262,16 +262,21 @@ void main() {
       );
     });
 
-    test('iOS (Swift) sends a change event as the text changes', () {
-      expect(
-        handlerBody(
-          'ios/dart_not_native/Sources/dart_not_native/NativeUIRenderer.swift',
-          '@objc private func textChanged(_ sender: UITextField) {',
-        ),
-        contains('"change"'),
-        reason: 'iOS stopped reporting what the user typed',
-      );
-    });
+    for (final (kind, handler) in [
+      ('single-line', '@objc private func textChanged(_ sender: DnnTextField) {'),
+      ('multiline', 'func textViewDidChange(_ view: UITextView) {'),
+    ]) {
+      test('iOS (Swift) sends a change event for $kind edits', () {
+        expect(
+          handlerBody(
+            'ios/dart_not_native/Sources/dart_not_native/NativeUIRenderer.swift',
+            handler,
+          ),
+          contains('"change"'),
+          reason: 'iOS stopped reporting what the user typed',
+        );
+      });
+    }
   });
 
   // A field only takes the keyboard when it is asked, and the ask arrives on

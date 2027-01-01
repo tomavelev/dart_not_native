@@ -27,6 +27,29 @@ every example shares one application id; the runner builds and installs that
 app first. `--device` picks a specific emulator or simulator when more than one
 is up.
 
+## Keyboard actions
+
+Run the same form against each native host with the software keyboard visible.
+
+```sh
+maestro/native/run.sh android keyboard_actions
+maestro/native/run.sh ios keyboard_actions
+```
+
+The [fixture](../../packages/native_bridge/test/support/keyboard_actions.dart)
+puts a disabled field between Next and Previous. The flow types into the
+newly focused field without tapping it. Each submission must add exactly
+one to the count and carry the expected field and value. The last Return
+must add a second line, keep focus and leave the count at nine.
+
+For the visual check, reopen the fixture and tap the keyboard's own action
+key. Maestro's Enter can take a different input path, particularly on
+Android. Use **Change action** to cycle through the other fields. Record
+the OS, keyboard, labels or icons and results on the issue. Check Search,
+Go and Send, the iOS Done key for Previous, and Android's Done fallback
+for Continue, Join, Route and Emergency Call. Use synthetic text only.
+The emergency action requests a keyboard label and has no dialer integration.
+
 ## Without Maestro
 
 `agent-device` (TESTING.md has the lane it is used for) reads a subset of

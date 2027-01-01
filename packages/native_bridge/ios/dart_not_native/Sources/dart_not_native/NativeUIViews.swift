@@ -2986,15 +2986,15 @@ final class DnnTextField: UITextField {
 
   override var keyCommands: [UIKeyCommand]? {
     guard onTab != nil else { return super.keyCommands }
-    var commands = super.keyCommands ?? []
-    func addTab(_ flags: UIKeyModifierFlags) {
-      let command = UIKeyCommand(input: "\t", modifierFlags: flags, action: #selector(traverse(_:)))
+    return (super.keyCommands ?? []) + Self.tabCommands(action: #selector(traverse(_:)))
+  }
+
+  static func tabCommands(action: Selector) -> [UIKeyCommand] {
+    [UIKeyModifierFlags(), .shift].map { flags in
+      let command = UIKeyCommand(input: "\t", modifierFlags: flags, action: action)
       if #available(iOS 15.0, *) { command.wantsPriorityOverSystemBehavior = true }
-      commands.append(command)
+      return command
     }
-    addTab([])
-    addTab(.shift)
-    return commands
   }
 
   @objc private func traverse(_ command: UIKeyCommand) {
