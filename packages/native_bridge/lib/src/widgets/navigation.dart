@@ -558,7 +558,7 @@ class SimpleDialogOption extends StatelessWidget {
     onTap: onPressed,
     child: Padding(
       padding:
-          padding ?? const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+          padding ?? const EdgeInsets.symmetric(vertical: 8, horizontal: 24),
       child: child,
     ),
   );
