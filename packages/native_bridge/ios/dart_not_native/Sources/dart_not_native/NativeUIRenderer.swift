@@ -3131,7 +3131,12 @@ class NativeUIRenderer {
       box.heightAnchor.constraint(equalToConstant: height).isActive = true
     }
     if let width = number(node["width"]) {
-      box.widthAnchor.constraint(equalToConstant: width).isActive = true
+      // A stretched list row takes the viewport width. Keep a spacer's
+      // requested width below takeWidthOffered's priority so a zero-width
+      // placeholder cannot squeeze every other row down to zero.
+      let requested = box.widthAnchor.constraint(equalToConstant: width)
+      requested.priority = UILayoutPriority(998)
+      requested.isActive = true
     }
     return box
   }

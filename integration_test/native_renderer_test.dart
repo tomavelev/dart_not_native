@@ -546,6 +546,46 @@ void main() {
     expect(rect.y + rect.height, closeTo(bottom, 1));
   }, skip: !Platform.isIOS);
 
+  testWidgets('an empty spacer cannot narrow a stretched iOS list', (
+    tester,
+  ) async {
+    // A dismissed notice leaves a SizedBox.shrink in the scrolling column.
+    // Its zero width must not constrain the viewport or the other rows.
+    const id = 'list_width';
+    final app = _EveryNodeApp(
+      () => UIBuilder.scaffold(
+        bodyScrolls: false,
+        body: UIBuilder.column(
+          children: [
+            UIBuilder.expanded(
+              child: UIBuilder.scroll(
+                padding: const [16, 0, 16, 0],
+                child: UIBuilder.column(
+                  crossAxisAlignment: 'stretch',
+                  children: [
+                    UIBuilder.sizedBox(width: 0, height: 0),
+                    flutterSlotNode(
+                      slotId: id,
+                      height: 40,
+                      builder: (_) => const Text('Row'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    app.mount(renderer);
+    addTearDown(app.unmount);
+    final rect = await slotRect(tester, id);
+    final view = tester.view;
+    final width = view.physicalSize.width / view.devicePixelRatio;
+    expect(rect.x, closeTo(16, 1));
+    expect(rect.width, closeTo(width - 32, 1));
+  }, skip: !Platform.isIOS);
+
   testWidgets('centered text wraps within a narrow panel', (tester) async {
     // The distance between each pair of slots is the height UIKit gave the
     // intervening content. Test a label both directly and inside a column.
