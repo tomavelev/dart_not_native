@@ -5228,6 +5228,23 @@ class _HostedPopup extends StatefulWidget {
 
 class _HostedPopupState extends State<_HostedPopup> {
   final _controller = OverlayPortalController()..show();
+  final _menuFocus = FocusScopeNode();
+
+  @override
+  void initState() {
+    super.initState();
+    // The trigger may already have keyboard focus. Transfer it once the
+    // portal has attached the menu so Tab stays among the choices.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _menuFocus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _menuFocus.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => OverlayPortal.overlayChildLayoutBuilder(
@@ -5252,7 +5269,7 @@ class _HostedPopupState extends State<_HostedPopup> {
               delegate: _PopupLayout(
                 anchor.shift(-Offset(padding.left, padding.top)),
               ),
-              child: widget.panel,
+              child: FocusScope(node: _menuFocus, child: widget.panel),
             ),
           ),
         ],
