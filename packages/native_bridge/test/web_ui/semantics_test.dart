@@ -371,6 +371,48 @@ void main() {
       expect(events, ['delete']);
     });
 
+    test('a disabled passive tile keeps its trailing action', () async {
+      final showAction = d.ValueNotifier(true);
+      addTearDown(showAction.dispose);
+      final app = d.hostApp(
+        d.ValueListenableBuilder<bool>(
+          valueListenable: showAction,
+          builder: (_, visible, _) => d.ListTile(
+            title: const d.Text('Item'),
+            enabled: false,
+            trailing: visible
+                ? d.IconButton(
+                    icon: const d.Icon(d.Icons.delete),
+                    tooltip: 'Delete',
+                    onPressed: () => events.add('delete'),
+                  )
+                : null,
+          ),
+        ),
+      )..mount(renderer);
+      addTearDown(app.unmount);
+      await settle(0);
+
+      final row = box();
+      void pressDelete() {
+        expect(attr(row, 'role'), 'group');
+        expect(attr(row, 'aria-disabled'), isNull);
+        expect(attr(row, 'tabindex'), isNull);
+        (row.querySelector('button')! as web.HTMLElement).click();
+      }
+
+      pressDelete();
+      showAction.value = false;
+      await settle(0);
+      expect(box(), same(row));
+      expect(attr(row, 'aria-disabled'), 'true');
+      expect(attr(row, 'role'), isNull);
+      showAction.value = true;
+      await settle(0);
+      pressDelete();
+      expect(events, ['delete', 'delete']);
+    });
+
     test('a long press alone makes no button', () async {
       await renderer.render(
         node('Box', {'longPressEventId': 'hold'}, [text('Hold me')]),

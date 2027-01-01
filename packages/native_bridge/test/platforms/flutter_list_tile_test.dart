@@ -123,11 +123,123 @@ void main() {
     );
   });
 
+  testWidgets('a dialog groups passive tile text apart from its action', (
+    tester,
+  ) async {
+    var taps = 0;
+    final tile = d.ListTile(
+      title: const d.Text('Linked pantry item'),
+      subtitle: const d.Text('Pantry item unavailable'),
+      trailing: d.IconButton(
+        tooltip: 'Unlink pantry item',
+        icon: const d.Icon(d.Icons.link_off),
+        onPressed: () => taps++,
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AlertDialog(content: NativeUIAppHost(app: d.hostApp(tile))),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final title = tester.getSemantics(find.text('Linked pantry item'));
+    expect(
+      title,
+      isSemantics(
+        label: 'Linked pantry item\nPantry item unavailable',
+        isButton: false,
+        hasEnabledState: true,
+        isEnabled: true,
+        hasTapAction: false,
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('Pantry item unavailable')),
+      same(title),
+    );
+    final unlink = find.byTooltip('Unlink pantry item');
+    expect(
+      tester.getSemantics(unlink),
+      isSemantics(isButton: true, isEnabled: true, hasTapAction: true),
+    );
+    await tester.tap(unlink);
+    expect(taps, 1);
+  });
+
+  testWidgets('a passive tile can still share an enclosing label', (
+    tester,
+  ) async {
+    const tile = d.ListTile(
+      title: d.Text('ABC'),
+      subtitle: d.Text('Expires today'),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Semantics(
+          container: true,
+          child: Column(
+            children: [
+              const Text('Active codes'),
+              NativeUIAppHost(app: d.hostApp(tile)),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.text('ABC')),
+      isSemantics(
+        label: 'Active codes\nABC\nExpires today',
+        isButton: false,
+        hasTapAction: false,
+      ),
+    );
+  });
+
   testWidgets('a passive tile has no button role', (tester) async {
     await showTile(tester, const d.ListTile(title: d.Text('Info')));
     expect(
       tester.getSemantics(find.text('Info')),
       isSemantics(isButton: false, hasTapAction: false),
     );
+  });
+
+  testWidgets('a disabled passive choice keeps its state and trailing action', (
+    tester,
+  ) async {
+    var taps = 0;
+    await showTile(
+      tester,
+      d.ListTile(
+        title: const d.Text('Archive'),
+        enabled: false,
+        selected: false,
+        trailing: d.IconButton(
+          tooltip: 'Details',
+          icon: const d.Icon(d.Icons.info),
+          onPressed: () => taps++,
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('Archive')),
+      isSemantics(
+        hasEnabledState: true,
+        isEnabled: false,
+        hasSelectedState: true,
+        isSelected: false,
+        isButton: false,
+        hasTapAction: false,
+      ),
+    );
+    final details = find.byTooltip('Details');
+    expect(
+      tester.getSemantics(details),
+      isSemantics(isButton: true, isEnabled: true, hasTapAction: true),
+    );
+    await tester.tap(details);
+    expect(taps, 1);
   });
 }

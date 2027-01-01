@@ -4960,6 +4960,7 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
         p['semanticTapEventId'] is String ||
         p['semanticRole'] == 'button' ||
         p['semanticChecked'] is bool ||
+        p['disabled'] == true ||
         p['excludeSemantics'] == true ||
         (p['tooltip'] != null && p['semanticLabel'] == null);
   }
@@ -4993,9 +4994,11 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     final exclude = p['excludeSemantics'] == true;
     final selected = p['selected'];
     final checked = p['semanticChecked'];
+    final disabled = p['disabled'] == true && p['ignorePointer'] != true;
     if (fresh &&
         checked is! bool &&
         selected is! bool &&
+        !disabled &&
         !tap &&
         !live &&
         !exclude &&
@@ -5031,7 +5034,9 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     // conveys both states even when the disabled row has no tap handler.
     final control = checked is bool ? 'checkbox' : stated;
     final holdsControl =
-        (checked is bool || stated == 'button' || (tap && stated == null)) &&
+        (checked is bool ||
+            stated == 'button' ||
+            ((tap || disabled) && stated == null)) &&
         host.querySelector(_pressable) != null;
     final role =
         (holdsControl ? 'group' : control) ??
@@ -5048,10 +5053,8 @@ class WebUIRenderer implements NativeUIRenderer, HasFrameProbe {
     if (!fresh || checked is bool) {
       _attr(box, 'aria-checked', role == 'checkbox' ? '$checked' : null);
     }
-    if ((stated == 'button' || checked is bool) &&
-        p['disabled'] == true &&
-        p['ignorePointer'] != true) {
-      // aria-disabled on a group would also disable its independent controls.
+    if (disabled) {
+      // Even a passive row would pass aria-disabled to its trailing action.
       _attr(box, 'aria-disabled', holdsControl ? null : 'true');
     }
     // Keep pressed state on toggle buttons and current state on other

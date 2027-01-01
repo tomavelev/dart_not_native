@@ -1885,12 +1885,17 @@ class ListTile extends Widget {
         ],
       ),
     );
-    if (!internalAddSemanticForOnTap || (tap == null && hold == null)) {
-      return tile;
-    }
-    // Preserve an explicit false as well as true so the host can distinguish
-    // an enabled button from a box with no enabled state.
-    return _withProps(tile, {'semanticRole': 'button', 'disabled': !enabled});
+    if (!internalAddSemanticForOnTap) return tile;
+    // Like Material ListTile, give passive rows an enabled state. This groups
+    // their text under an explicit-child parent (such as a dialog) without
+    // forcing a new boundary in ordinary lists or absorbing a trailing action.
+    return _withProps(tile, {
+      'disabled': !enabled,
+      if (tap != null || hold != null)
+        'semanticRole': 'button'
+      else if (_semanticSelected == null)
+        'semanticContainer': false,
+    });
   }
 }
 

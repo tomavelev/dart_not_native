@@ -2564,7 +2564,7 @@ class FlutterUIRenderer
             : expanded == true
             ? strings?.expansionTileExpandedTapHint
             : strings?.expansionTileCollapsedTapHint,
-        container: true,
+        container: p['semanticContainer'] != false,
         selected: selected,
         enabled: disabled == null ? null : !disabled,
         button: role == 'button' || (role == null && semanticTap != null),
