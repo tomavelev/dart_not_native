@@ -2257,6 +2257,41 @@ class FlutterUIRenderer
     return out;
   }
 
+  Widget _reorderSemantics(
+    BuildContext context,
+    Map<String, dynamic> p,
+    String event,
+    Widget child,
+  ) {
+    final index = p['reorderIndex'] as int;
+    final last = (p['reorderCount'] as int) - 1;
+    final strings = WidgetsLocalizations.of(context);
+    final horizontal = p['reorderHorizontal'] == true;
+    final rtl = horizontal && Directionality.of(context) == TextDirection.rtl;
+    final reversed = (p['reorderReverse'] == true) != rtl;
+    final before = horizontal ? strings.reorderItemLeft : strings.reorderItemUp;
+    final after = horizontal ? strings.reorderItemRight : strings.reorderItemDown;
+    final actions = <CustomSemanticsAction, VoidCallback>{};
+    void add(String label, int to) {
+      actions[CustomSemanticsAction(label: label)] =
+          () => handleEvent(event, {'to': to});
+    }
+
+    if (index > 0) {
+      add(strings.reorderItemToStart, 0);
+      add(reversed ? after : before, index - 1);
+    }
+    if (index < last) {
+      add(reversed ? before : after, index + 1);
+      add(strings.reorderItemToEnd, last);
+    }
+    return Semantics(
+      container: true,
+      customSemanticsActions: actions,
+      child: child,
+    );
+  }
+
   Widget _box(
     Map<String, dynamic> p,
     List<WidgetNode> children,
@@ -2616,6 +2651,12 @@ class FlutterUIRenderer
             ? null
             : () => handleEvent(semanticTap, {}),
         child: box,
+      );
+    }
+    if (p['reorderEventId'] case final String event) {
+      final row = box;
+      box = Builder(
+        builder: (context) => _reorderSemantics(context, p, event, row),
       );
     }
     if (p['ignorePointer'] == true) box = IgnorePointer(child: box);
