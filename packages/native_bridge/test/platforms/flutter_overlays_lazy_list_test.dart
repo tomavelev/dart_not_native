@@ -717,6 +717,63 @@ void main() {
       expect(find.byType(RefreshIndicator), findsNothing);
     });
 
+    for (final kind in ['push', 'pop']) {
+      testWidgets('a departing list sends no range on $kind', (tester) async {
+        await show(tester, UIBuilder.scaffold(body: _lazyList()));
+        await tester.pumpAndSettle();
+        expect(ranges(), hasLength(1));
+        events.clear();
+        await show(
+          tester,
+          UIBuilder.withPageTransition(screen(), {'kind': kind, 'ms': 200}),
+        );
+        await tester.pumpAndSettle();
+        expect(ranges(), isEmpty);
+      });
+
+      testWidgets('only the incoming list reports on $kind with a reused ID', (
+        tester,
+      ) async {
+        final list = _variableList();
+        final measured = WidgetNode(
+          type: list.type,
+          props: {...list.props, 'measureEventId': 'measure'},
+          children: list.children,
+        );
+        var measurements = 0;
+        renderer.onEvent('measure', (_) => measurements++);
+        await show(tester, UIBuilder.scaffold(body: measured));
+        await tester.pumpAndSettle();
+        expect(measurements, 1);
+        expect(ranges().single['viewport'], 600);
+        events.clear();
+
+        // The app bar makes the new viewport shorter than the departing one.
+        final next = UIBuilder.scaffold(
+          appBar: UIBuilder.appBar(title: 'New'),
+          body: list,
+        );
+        await show(
+          tester,
+          UIBuilder.withPageTransition(next, {'kind': kind, 'ms': 200}),
+        );
+        await tester.pumpAndSettle();
+        expect(measurements, 1);
+        expect(ranges(), [
+          {'offset': 0.0, 'viewport': 544.0},
+        ]);
+
+        // A new page needs a first report even at the same size and offset.
+        events.clear();
+        await show(
+          tester,
+          UIBuilder.withPageTransition(next, {'kind': kind, 'ms': 200}),
+        );
+        await tester.pumpAndSettle();
+        expect(ranges().single['viewport'], 544);
+      });
+    }
+
     testWidgets('reports the visible range once per change', (tester) async {
       await show(tester, UIBuilder.scaffold(body: _lazyList()));
       await tester.pump();
