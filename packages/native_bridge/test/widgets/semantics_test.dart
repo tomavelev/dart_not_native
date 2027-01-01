@@ -284,8 +284,8 @@ void main() {
       expect(delete.props['tooltip'], 'Delete');
     });
 
-    test('the selected list tile says so, and only that one', () {
-      WidgetNode tile(bool selected) => _byId(
+    test('list tiles distinguish both choice states from ordinary actions', () {
+      WidgetNode tile(bool? selected) => _byId(
         ListTile(
           key: const ValueKey('row'),
           title: const Text('Table 1'),
@@ -295,7 +295,8 @@ void main() {
         'row',
       );
       expect(tile(true).props['selected'], isTrue);
-      expect(tile(false).props.containsKey('selected'), isFalse);
+      expect(tile(false).props['selected'], isFalse);
+      expect(tile(null).props.containsKey('selected'), isFalse);
     });
   });
 
