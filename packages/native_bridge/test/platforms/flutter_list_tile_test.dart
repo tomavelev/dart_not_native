@@ -149,6 +149,8 @@ void main() {
       isSemantics(
         label: 'Linked pantry item\nPantry item unavailable',
         isButton: false,
+        hasEnabledState: true,
+        isEnabled: true,
         hasTapAction: false,
       ),
     );
@@ -202,5 +204,42 @@ void main() {
       tester.getSemantics(find.text('Info')),
       isSemantics(isButton: false, hasTapAction: false),
     );
+  });
+
+  testWidgets('a disabled passive choice keeps its state and trailing action', (
+    tester,
+  ) async {
+    var taps = 0;
+    await showTile(
+      tester,
+      d.ListTile(
+        title: const d.Text('Archive'),
+        enabled: false,
+        selected: false,
+        trailing: d.IconButton(
+          tooltip: 'Details',
+          icon: const d.Icon(d.Icons.info),
+          onPressed: () => taps++,
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('Archive')),
+      isSemantics(
+        hasEnabledState: true,
+        isEnabled: false,
+        hasSelectedState: true,
+        isSelected: false,
+        isButton: false,
+        hasTapAction: false,
+      ),
+    );
+    final details = find.byTooltip('Details');
+    expect(
+      tester.getSemantics(details),
+      isSemantics(isButton: true, isEnabled: true, hasTapAction: true),
+    );
+    await tester.tap(details);
+    expect(taps, 1);
   });
 }
