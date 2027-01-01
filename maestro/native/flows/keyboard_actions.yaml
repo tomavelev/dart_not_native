@@ -1,0 +1,87 @@
+# entry: android=packages/native_bridge/test/support/keyboard_actions.dart ios=packages/native_bridge/test/support/keyboard_actions.dart
+# The counters come from Dart callbacks, so a missing or duplicate submit fails.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Keyboard actions"
+    timeout: 20000
+- tapOn: "Field next"
+- assertVisible: "Focus next"
+- inputText: "a"
+- pressKey: Enter
+- assertVisible: "Focus previous"
+- assertVisible: "Submits 1 from next a"
+- inputText: "b"
+- pressKey: Enter
+- assertVisible: "Focus next"
+- assertVisible: "Submits 2 from previous b"
+
+- tapOn: "(?i)change action"
+- tapOn: "Field search"
+- assertVisible: "Focus search"
+- inputText: "c"
+- pressKey: Enter
+- assertVisible: "Submits 3 from search c"
+
+- tapOn: "(?i)change action"
+- tapOn: "Field go"
+- assertVisible: "Focus go"
+- inputText: "d"
+- pressKey: Enter
+- assertVisible: "Submits 4 from go d"
+
+- tapOn: "(?i)change action"
+- tapOn: "Field send"
+- assertVisible: "Focus send"
+- inputText: "e"
+- pressKey: Enter
+- assertVisible: "Submits 5 from send e"
+
+- tapOn: "(?i)change action"
+- tapOn: "Field continueAction"
+- assertVisible: "Focus continueAction"
+- inputText: "f"
+- pressKey: Enter
+- assertVisible: "Submits 6 from continueAction f"
+
+- tapOn: "(?i)change action"
+- tapOn: "Field join"
+- assertVisible: "Focus join"
+- inputText: "g"
+- pressKey: Enter
+- assertVisible: "Submits 7 from join g"
+
+- tapOn: "(?i)change action"
+- tapOn: "Field route"
+- assertVisible: "Focus route"
+- inputText: "h"
+- pressKey: Enter
+- assertVisible: "Submits 8 from route h"
+
+- tapOn: "(?i)change action"
+- tapOn: "Field emergencyCall"
+- assertVisible: "Focus emergencyCall"
+- inputText: "i"
+- pressKey: Enter
+- assertVisible: "Submits 9 from emergencyCall i"
+
+- tapOn: "(?i)change action"
+- tapOn: "Field newline"
+- assertVisible: "Focus newline"
+- inputText: "j"
+- pressKey: Enter
+- assertVisible: "Lines 2"
+- assertVisible: "Focus newline"
+- assertVisible: "Submits 9 from emergencyCall i"
+
+# iOS exposes the suffix as a button. Android exposes an accessibility action.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Lock message"
+      - assertVisible: "Message locked"
+      - assertVisible: "Focus none"
+      - assertVisible: "Submits 9 from emergencyCall i"

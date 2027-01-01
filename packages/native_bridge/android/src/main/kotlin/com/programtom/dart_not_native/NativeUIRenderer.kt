@@ -4694,17 +4694,33 @@ class NativeUIRenderer(
         val index = (node["focusIndex"] as? Number)?.toInt()
         if (index == null) fieldOrder.remove(field)
         else fieldOrder[field] = if (node["focusSkip"] == true) -index else index
-        fun move(target: String?): Boolean {
-            if (target == null) return false
+        // A multiline editor needs both halves of Enter to insert a newline.
+        if (field.inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0) {
+            field.setOnEditorActionListener(null)
+            return
+        }
+        fun move(target: String?, direction: Int): Boolean {
+            if (target == null) {
+                // A hardware Enter otherwise takes Android's forward default
+                // even on a field whose keyboard action is Previous.
+                val adjacent = field.focusSearch(direction) as? EditText ?: return false
+                return adjacent !== field && adjacent.requestFocus()
+            }
             val root = rootContainer ?: return false
             if (target.isNotEmpty()) findEditTextByTag(root, target)?.requestFocus()
             return true
         }
-        field.setOnEditorActionListener { _, actionId, _ ->
+        field.setOnEditorActionListener { _, actionId, event ->
+            // IMEs send an action once. Physical Enter delivers down and up,
+            // sometimes with IME_NULL. Finish on release, before moving focus.
+            if (event != null && (event.action != KeyEvent.ACTION_UP || event.isCanceled)) {
+                return@setOnEditorActionListener true
+            }
+            val action = if (event == null) actionId else field.imeOptions and EditorInfo.IME_MASK_ACTION
             sendEvent("${eventId}_submit", mapOf("value" to field.text.toString()))
-            when (actionId) {
-                EditorInfo.IME_ACTION_NEXT -> move(next)
-                EditorInfo.IME_ACTION_PREVIOUS -> move(previous)
+            when (action) {
+                EditorInfo.IME_ACTION_NEXT -> move(next, View.FOCUS_FORWARD)
+                EditorInfo.IME_ACTION_PREVIOUS -> move(previous, View.FOCUS_BACKWARD)
                 EditorInfo.IME_ACTION_DONE -> false
                 else -> true
             }

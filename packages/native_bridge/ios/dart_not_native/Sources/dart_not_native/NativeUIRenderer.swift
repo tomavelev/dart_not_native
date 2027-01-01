@@ -184,6 +184,7 @@ class NativeUIRenderer {
   }
 
   private var rootContainer: DnnRootContainerView?
+  private var displayObservation: NSKeyValueObservation?
   private var methodChannel: FlutterMethodChannel?
 
   /// The `FlutterSlot` views the last render left on screen, what was last
@@ -365,6 +366,15 @@ class NativeUIRenderer {
     // VoiceOver, and to anything driving the app through the accessibility
     // tree. Naming the container as the one element puts the subtree back.
     controller.view.accessibilityElements = [container]
+    // Flutter can replace the accessibility tree when its first frame
+    // arrives after the native controls. Restore their container then too.
+    if let host = controller as? FlutterViewController {
+      displayObservation = host.observe(\.isDisplayingFlutterUI, options: [.new]) {
+        [weak container] host, _ in
+        guard host.isDisplayingFlutterUI, let container else { return }
+        host.view.accessibilityElements = [container]
+      }
+    }
     rootContainer = container
     observeKeyboard()
     observeLifecycle()
@@ -2083,7 +2093,9 @@ class NativeUIRenderer {
     for key in Self.fieldLookKeys where !valueEqual(oldNode[key], newNode[key]) {
       return false
     }
-    guard let field = findTextField(view) else { return false }
+    guard valueEqual(oldNode["maxLines"], newNode["maxLines"]),
+      let field = findTextField(view)
+    else { return false }
     if let error = findErrorLabel(view) {
       applyFieldError(error, field, newNode["error"] as? String)
     } else if (oldNode["error"] as? String) != (newNode["error"] as? String) {
@@ -2097,7 +2109,7 @@ class NativeUIRenderer {
     // Only when one of them changed: the glyphs at the ends are views, and
     // there is no call to remake them on every keystroke.
     let fieldKeys = [
-      "keyboardType", "textInputAction", "textCapitalization", "textAlign", "prefixIcon", "suffixIcon",
+      "hint", "placeholder", "keyboardType", "textInputAction", "textCapitalization", "textAlign", "prefixIcon", "suffixIcon",
       "suffixTappable", "suffixTooltip", "autofillHints", "autocorrect", "enableSuggestions",
     ]
     if fieldKeys.contains(where: { !valueEqual(oldNode[$0], newNode[$0]) }) {
@@ -2108,7 +2120,7 @@ class NativeUIRenderer {
          !valueEqual(oldNode["enableSuggestions"], newNode["enableSuggestions"])) {
         field.reloadInputViews()
       }
-    } else if let suffix = field.rightView as? UIButton {
+    } else if let suffix = field.suffixButton {
       // Only the suffix is a button; the prefix is a picture and sends nothing.
       bindings[suffix.hash] = newNode
     }
@@ -2128,8 +2140,8 @@ class NativeUIRenderer {
     let appChanged =
       (oldNode["controllerId"] as? Int) != (newNode["controllerId"] as? Int) ||
       (oldNode["valueVersion"] as? Int ?? -1) != (newNode["valueVersion"] as? Int ?? -1)
-    if field.text != value, !field.isFirstResponder || appChanged {
-      field.text = value
+    if field.editValue != value, !field.isFirstResponder || appChanged {
+      field.editValue = value
     }
     if appChanged { applySelection(field, newNode) }
     // A focus ask usually arrives on a live field - a failed submit sending the
@@ -2144,8 +2156,8 @@ class NativeUIRenderer {
     return true
   }
 
-  private func findTextField(_ view: UIView) -> UITextField? {
-    if let field = view as? UITextField { return field }
+  private func findTextField(_ view: UIView) -> NativeEditor? {
+    if let field = view as? NativeEditor { return field }
     for sub in view.subviews {
       if let found = findTextField(sub) { return found }
     }
@@ -2231,7 +2243,7 @@ class NativeUIRenderer {
     if id?.isEmpty == true { id = nil }
     // A field nobody keyed keeps the name `renderTree` restores its focus by.
     // A keyed one is found by its key instead, which a rebuild does not change.
-    if id == nil, target is UITextField { id = node["eventId"] as? String }
+    if id == nil, target is NativeEditor { id = node["eventId"] as? String }
     if let id = id, target.accessibilityIdentifier != id {
       target.accessibilityIdentifier = id
     }
@@ -4262,27 +4274,57 @@ class NativeUIRenderer {
       stack.addArrangedSubview(label)
     }
 
-    let field = DnnTextField()
-    field.placeholder = node["hint"] as? String ?? node["placeholder"] as? String
-    field.text = node["initialValue"] as? String ?? ""
+    let field: NativeEditor
+    let editorView: UIView
+    let lines = (node["maxLines"] as? NSNumber)?.intValue ?? 1
+    if lines > 1, node["obscureText"] as? Bool != true {
+      let area = DnnTextArea()
+      area.delegate = textFieldDelegate
+      area.font = dnnFont(size: number(node["fontSize"]) ?? 17,
+                          weight: number(node["fontWeight"]) ?? 400, family: nil, italic: false)
+      area.textColor = statedColor(node["textColor"]) ?? .label
+      // Icons belong beside the scrolling text. Keep them stationary and
+      // expose the suffix as its own accessible button.
+      let row = UIStackView(arrangedSubviews: [area])
+      row.alignment = .center
+      area.backgroundColor = .clear
+      row.backgroundColor = .secondarySystemBackground
+      row.layer.cornerRadius = 6
+      row.layer.borderWidth = 0.5
+      row.layer.borderColor = UIColor.separator.cgColor
+      editorView = row
+      if let padding = node["contentPadding"] as? [NSNumber], padding.count == 4 {
+        area.textContainerInset = UIEdgeInsets(
+          top: CGFloat(truncating: padding[1]),
+          left: CGFloat(truncating: padding[isRTL ? 2 : 0]),
+          bottom: CGFloat(truncating: padding[3]),
+          right: CGFloat(truncating: padding[isRTL ? 0 : 2]))
+      }
+      area.prepare(lines: lines)
+      let (hintInk, hintFont) = textStyle(node["hintStyle"], size: area.font?.pointSize ?? 17)
+      area.hint.textColor = hintInk ?? .placeholderText
+      area.hint.font = hintFont ?? area.font
+      field = area
+    } else {
+      let single = DnnTextField()
+      editorView = single
+      single.isSecureTextEntry = node["obscureText"] as? Bool ?? false
+      single.borderStyle = .roundedRect
+      applyFieldLook(single, node)
+      field = single
+    }
+    decorateField(field, in: editorView, node)
+    field.editValue = node["initialValue"] as? String ?? ""
     applySelection(field, node)
     field.isEnabled = !(node["enabled"] as? Bool == false)
     // The caret and the selection in the colour the node says.
     if node["cursorColor"] != nil {
       field.tintColor = color(node["cursorColor"], fallback: themePrimary)
     }
-    field.isSecureTextEntry = node["obscureText"] as? Bool ?? false
-    field.borderStyle = .roundedRect
     configureField(field, node)
-    applyFieldLook(field, node)
-    // A field's own name. UIKit falls back to the placeholder, which is the
-    // right answer only when there is no label drawn above it.
-    field.accessibilityLabel =
-      node["label"] as? String ?? node["hint"] as? String
-        ?? node["placeholder"] as? String
     // Why it is refusing, for a reader that cannot see the red text below.
     field.accessibilityHint = node["error"] as? String
-    stack.addArrangedSubview(field)
+    stack.addArrangedSubview(editorView)
 
     if let eventId = node["eventId"] as? String {
       // Names the field so its focus and caret can be restored to the view the
@@ -4291,12 +4333,12 @@ class NativeUIRenderer {
       bindings[field.hash] = node
       applyFocusRequest(field, eventId: eventId, node: node)
       bindTraversal(field, node)
-      field.delegate = textFieldDelegate
-      field.addTarget(self, action: #selector(textChanged(_:)), for: .editingChanged)
-      field.addTarget(self, action: #selector(editingBegan(_:)), for: .editingDidBegin)
-      field.addTarget(self, action: #selector(editingEnded(_:)), for: .editingDidEnd)
-      field.addTarget(
-        self, action: #selector(editingSubmitted(_:)), for: .editingDidEndOnExit)
+      if let field = field as? UITextField {
+        field.delegate = textFieldDelegate
+        field.addTarget(self, action: #selector(textChanged(_:)), for: .editingChanged)
+        field.addTarget(self, action: #selector(editingBegan(_:)), for: .editingDidBegin)
+        field.addTarget(self, action: #selector(editingEnded(_:)), for: .editingDidEnd)
+      }
     }
 
     // The error label is always built, and hidden when there is nothing to
@@ -4350,13 +4392,7 @@ class NativeUIRenderer {
     return (statedColor(given["color"]), font)
   }
 
-  /// The look the app gave a field: the style of what is typed, what the
-  /// field is filled with, its outline and the room inside it. A field that
-  /// states none of it keeps UIKit's rounded box.
-  ///
-  /// UIKit's own borders take no colour and no fill, so a field with a fill
-  /// or an outline of the app's wears none of them and is drawn here: the
-  /// layer is the box, a view along the bottom is the underline.
+  /// Apply the text style and padding to a single-line field.
   private func applyFieldLook(_ field: DnnTextField, _ node: [String: Any]) {
     if let ink = statedColor(node["textColor"]) { field.textColor = ink }
     if node["fontSize"] != nil || node["fontWeight"] != nil {
@@ -4364,37 +4400,6 @@ class NativeUIRenderer {
         size: number(node["fontSize"]) ?? 17,
         weight: number(node["fontWeight"]) ?? 400,
         family: nil, italic: false)
-    }
-    let fill = statedColor(node["fillColor"])
-    let kind = node["border"] as? String
-    if fill != nil || kind != nil {
-      let line =
-        statedColor(node["borderColor"])
-        ?? color(themeTextSecondary, fallback: themeTextSecondary)
-      let width = number(node["borderWidth"]) ?? 1
-      field.borderStyle = .none
-      field.backgroundColor = fill
-      // The outline at rest, and in each state the app gave one of its own;
-      // the field redraws it as it gains and loses focus.
-      var lines: [String: (UIColor, CGFloat)] = ["rest": (line, width)]
-      for state in ["focused", "error", "disabled"] {
-        if let stated = statedColor(node["\(state)BorderColor"]) {
-          lines[state] = (stated, number(node["\(state)BorderWidth"]) ?? width)
-        }
-      }
-      field.inError = node["error"] != nil
-      field.lines = lines
-      field.outline = (kind ?? "underline", number(node["borderRadius"]) ?? 4)
-      // The room UIKit's border gave the text went with the border.
-      field.insets = UIEdgeInsets(top: 10, left: 12, bottom: 10, right: 12)
-    }
-    // The hint in the colour, size and weight the app gave it.
-    let (hintColor, hintFont) = textStyle(node["hintStyle"], size: field.font?.pointSize ?? 17)
-    if hintColor != nil || hintFont != nil, let hint = field.placeholder {
-      var attributes: [NSAttributedString.Key: Any] = [:]
-      if let hintColor { attributes[.foregroundColor] = hintColor }
-      if let hintFont { attributes[.font] = hintFont }
-      field.attributedPlaceholder = NSAttributedString(string: hint, attributes: attributes)
     }
     if let padding = node["contentPadding"] as? [NSNumber], padding.count == 4 {
       let rtl = isRTL
@@ -4406,7 +4411,60 @@ class NativeUIRenderer {
     }
   }
 
-  private func configureField(_ field: UITextField, _ node: [String: Any]) {
+  /// Use the native border unless the app supplies its own fill or outline.
+  /// For multiline fields the border surrounds the editor and its icons.
+  private func decorateField(_ field: NativeEditor, in view: UIView, _ node: [String: Any]) {
+    let fill = statedColor(node["fillColor"])
+    let kind = node["border"] as? String
+    if fill != nil || kind != nil {
+      let line =
+        statedColor(node["borderColor"])
+        ?? color(themeTextSecondary, fallback: themeTextSecondary)
+      let width = number(node["borderWidth"]) ?? 1
+      view.backgroundColor = fill
+      // The outline at rest, and in each state the app gave one of its own;
+      // the field redraws it as it gains and loses focus.
+      var lines: [String: (UIColor, CGFloat)] = ["rest": (line, width)]
+      for state in ["focused", "error", "disabled"] {
+        if let stated = statedColor(node["\(state)BorderColor"]) {
+          lines[state] = (stated, number(node["\(state)BorderWidth"]) ?? width)
+        }
+      }
+      if let single = field as? DnnTextField {
+        single.borderStyle = .none
+        if single.insets == nil {
+          single.insets = UIEdgeInsets(top: 10, left: 12, bottom: 10, right: 12)
+        }
+      }
+      field.inError = node["error"] != nil
+      field.outline = DnnFieldOutline(
+        kind: kind ?? "underline", radius: number(node["borderRadius"]) ?? 4, lines: lines)
+    }
+  }
+
+  private func configureField(_ field: NativeEditor, _ node: [String: Any]) {
+    configureTyping(field, node)
+    configureIcons(field, node)
+    let hint = node["hint"] as? String ?? node["placeholder"] as? String
+    if let field = field as? UITextField {
+      setReturnKey(field, node)
+      field.placeholder = hint
+      let (hintColor, hintFont) = textStyle(node["hintStyle"], size: field.font?.pointSize ?? 17)
+      if hintColor != nil || hintFont != nil, let hint {
+        var attributes: [NSAttributedString.Key: Any] = [:]
+        if let hintColor { attributes[.foregroundColor] = hintColor }
+        if let hintFont { attributes[.font] = hintFont }
+        field.attributedPlaceholder = NSAttributedString(string: hint, attributes: attributes)
+      }
+    } else if let area = field as? DnnTextArea {
+      area.returnKeyType = .default
+      area.hint.text = hint
+      area.hint.textAlignment = area.textAlignment
+    }
+    field.accessibilityLabel = node["label"] as? String ?? hint
+  }
+
+  private func setReturnKey(_ field: UITextField, _ node: [String: Any]) {
     switch node["textInputAction"] as? String {
     case "go": field.returnKeyType = .go
     case "search": field.returnKeyType = .search
@@ -4419,6 +4477,9 @@ class NativeUIRenderer {
     case "done", "previous": field.returnKeyType = .done
     default: field.returnKeyType = .default
     }
+  }
+
+  private func configureTyping(_ field: NativeEditor, _ node: [String: Any]) {
     switch (node["autofillHints"] as? [String])?.first {
     case "email": field.textContentType = .emailAddress
     case "name": field.textContentType = .name
@@ -4452,7 +4513,10 @@ class NativeUIRenderer {
       field.autocapitalizationType = kind == "email" || kind == "url" ? .none : .sentences
     }
     field.textAlignment = textAlignment(node["textAlign"])
+  }
 
+  private func configureIcons(_ field: NativeEditor, _ node: [String: Any]) {
+    if let old = field.suffixButton { bindings.removeValue(forKey: old.hash) }
     let quiet = color(themeTextSecondary, fallback: themeTextSecondary)
     // The prefix sits where the text starts and the suffix where it ends. A
     // field turned right to left (`semanticContentAttribute`) shows its
@@ -4479,12 +4543,21 @@ class NativeUIRenderer {
       bindings[button.hash] = node
       suffix = button
     }
-    let left = prefix
-    let right = suffix
-    field.leftView = left
-    field.leftViewMode = left == nil ? .never : .always
-    field.rightView = right
-    field.rightViewMode = right == nil ? .never : .always
+    if let single = field as? UITextField {
+      single.leftView = prefix
+      single.leftViewMode = prefix == nil ? .never : .always
+      single.rightView = suffix
+      single.rightViewMode = suffix == nil ? .never : .always
+    } else if let area = field as? DnnTextArea, let row = area.superview as? UIStackView {
+      for old in row.arrangedSubviews where old !== area { old.removeFromSuperview() }
+      if let prefix { row.insertArrangedSubview(prefix, at: 0) }
+      if let suffix { row.addArrangedSubview(suffix) }
+      area.suffixButton?.isEnabled = area.isEnabled
+      for icon in [prefix, suffix].compactMap({ $0 }) {
+        icon.widthAnchor.constraint(equalToConstant: 36).isActive = true
+        icon.heightAnchor.constraint(equalToConstant: 36).isActive = true
+      }
+    }
   }
 
   /// Shows the helper under a field, unless an error is being shown instead.
@@ -4510,7 +4583,7 @@ class NativeUIRenderer {
   /// the window yet cannot become first responder - the view is built here and
   /// added by its parent afterwards.
   private func applyFocusRequest(
-    _ field: UITextField, eventId: String, node: [String: Any]
+    _ field: NativeEditor, eventId: String, node: [String: Any]
   ) {
     let version = (node["focusVersion"] as? NSNumber)?.intValue
     let wanted = (node["focusRequested"] as? Bool) != false
@@ -4531,12 +4604,12 @@ class NativeUIRenderer {
   /// Shows [message] under a field, or takes the space back when there is
   /// none; the field carries it for a reader that cannot see the red text.
   private func applyFieldError(
-    _ label: TextFieldErrorLabel, _ field: UITextField, _ message: String?
+    _ label: TextFieldErrorLabel, _ field: NativeEditor, _ message: String?
   ) {
     label.text = message
     label.isHidden = message == nil
     field.accessibilityHint = message
-    (field as? DnnTextField)?.inError = message != nil
+    field.inError = message != nil
   }
 
   private func findErrorLabel(_ view: UIView) -> TextFieldErrorLabel? {
@@ -7201,8 +7274,19 @@ class NativeUIRenderer {
 
   private lazy var textFieldDelegate: TextFieldDelegate = {
     let delegate = TextFieldDelegate()
-    delegate.onTraverse = { [weak self] field, step in
-      self?.focusAdjacentField(field, step: step) ?? false
+    delegate.onEdit = { [weak self] field, suffix in
+      self?.sendFieldEvent(field, suffix: suffix)
+    }
+    delegate.onReturn = { [weak self] field in
+      guard let self else { return }
+      let action = self.bindings[field.hash]?["textInputAction"] as? String
+      self.sendFieldEvent(field, suffix: "submit")
+      if action == "next" || action == "previous",
+        self.focusAdjacentField(field, step: action == "next" ? 1 : -1)
+      {
+        return
+      }
+      field.resignFirstResponder()
     }
     delegate.nodeFor = { [weak self] field in self?.bindings[field.hash] }
     delegate.onTap = { [weak self] field in
@@ -7264,7 +7348,7 @@ class NativeUIRenderer {
     send(eventId: "\(eventId)_\(suffix)", data: data)
   }
 
-  private func applySelection(_ field: UITextField, _ node: [String: Any]) {
+  private func applySelection(_ field: NativeEditor, _ node: [String: Any]) {
     guard let base = node["selectionBase"] as? Int,
           let extent = node["selectionExtent"] as? Int,
           let start = field.position(from: field.beginningOfDocument, offset: min(base, extent)),
@@ -7273,7 +7357,7 @@ class NativeUIRenderer {
     field.selectedTextRange = field.textRange(from: start, to: end)
   }
 
-  @objc private func textChanged(_ sender: UITextField) {
+  @objc private func textChanged(_ sender: DnnTextField) {
     sendFieldEvent(sender, suffix: "change")
   }
 
@@ -7282,53 +7366,46 @@ class NativeUIRenderer {
     send(eventId: "\(eventId)_suffix", data: [:])
   }
 
-  @objc private func editingBegan(_ sender: UITextField) {
+  @objc private func editingBegan(_ sender: DnnTextField) {
     sendFieldEvent(sender, suffix: "focus")
   }
 
-  @objc private func editingEnded(_ sender: UITextField) {
+  @objc private func editingEnded(_ sender: DnnTextField) {
     sendFieldEvent(sender, suffix: "blur")
   }
 
-  @objc private func editingSubmitted(_ sender: UITextField) {
-    sendFieldEvent(sender, suffix: "submit")
-  }
-
-  private func bindTraversal(_ field: UITextField, _ node: [String: Any]) {
-    guard let editor = field as? DnnTextField else { return }
+  private func bindTraversal(_ editor: NativeEditor, _ node: [String: Any]) {
     guard node["focusNext"] != nil else {
       editor.onTab = nil
       return
     }
     editor.onTab = { [weak self, weak editor] step in
       guard let editor else { return }
-      self?.focusAdjacentField(editor, step: step, submit: false)
+      self?.focusAdjacentField(editor, step: step)
     }
   }
 
   /// Explicit links stay within the form. Low-level nodes without links
   /// continue to use the native view hierarchy for return-key traversal.
   @discardableResult
-  private func focusAdjacentField(_ field: UITextField, step: Int, submit: Bool = true) -> Bool {
+  private func focusAdjacentField(_ field: NativeEditor, step: Int) -> Bool {
     guard let container = rootContainer else { return false }
-    var fields: [UITextField] = []
+    var fields: [NativeEditor] = []
     collectTextFields(container, into: &fields)
     if let target = bindings[field.hash]?[step > 0 ? "focusNext" : "focusPrevious"] as? String {
       guard !target.isEmpty else {
-        if !submit { field.resignFirstResponder() }
-        return false
+        field.resignFirstResponder()
+        return true
       }
       let candidate = fields.first { bindings[$0.hash]?["eventId"] as? String == target && $0.isEnabled }
       candidate?.becomeFirstResponder()
-      if submit { sendFieldEvent(field, suffix: "submit") }
       return true
     }
-    guard let index = fields.firstIndex(of: field) else { return false }
+    guard let index = fields.firstIndex(where: { $0 === field }) else { return false }
     var i = index + step
     while fields.indices.contains(i) {
       let candidate = fields[i]
       if candidate.isEnabled && candidate.becomeFirstResponder() {
-        if submit { sendFieldEvent(field, suffix: "submit") }
         return true
       }
       i += step
@@ -7336,14 +7413,14 @@ class NativeUIRenderer {
     return false
   }
 
-  private func collectTextFields(_ view: UIView, into fields: inout [UITextField]) {
+  private func collectTextFields(_ view: UIView, into fields: inout [NativeEditor]) {
     for subview in view.subviews {
-      if let field = subview as? UITextField { fields.append(field) }
+      if let field = subview as? NativeEditor { fields.append(field) }
       collectTextFields(subview, into: &fields)
     }
   }
 
-  private func sendFieldEvent(_ field: UITextField, suffix: String) {
+  private func sendFieldEvent(_ field: NativeEditor, suffix: String) {
     // A focus or blur the renderer itself caused while rebuilding is not a user
     // action; the value keeps flowing, only the churn is hidden.
     if restoringFocus, suffix == "focus" || suffix == "blur" { return }
@@ -7351,7 +7428,7 @@ class NativeUIRenderer {
       let node = bindings[field.hash],
       let eventId = node["eventId"] as? String
     else { return }
-    var data: [String: Any] = ["value": field.text ?? ""]
+    var data: [String: Any] = ["value": field.editValue]
     if suffix == "change" {
       let origin = field.beginningOfDocument
       if let range = field.selectedTextRange {
@@ -7569,20 +7646,119 @@ private class PaddedLabel: UILabel {
   }
 }
 
-/// Traversal sends submit itself. Otherwise UIKit sends editingDidEndOnExit.
-private class TextFieldDelegate: NSObject, UITextFieldDelegate {
-  var onTraverse: ((UITextField, Int) -> Bool)?
+/// Only the renderer's editable controls participate in form traversal.
+/// Selectable labels are also UITextViews, but never editors.
+private protocol NativeEditor: UITextInput where Self: UIView {
+  var editValue: String { get set }
+  var suffixButton: UIButton? { get }
+  var outline: DnnFieldOutline? { get set }
+  var inError: Bool { get set }
+  var isEnabled: Bool { get set }
+  var onTab: ((Int) -> Void)? { get set }
+  var textAlignment: NSTextAlignment { get set }
+  var textContentType: UITextContentType! { get set }
+  var autocorrectionType: UITextAutocorrectionType { get set }
+  var spellCheckingType: UITextSpellCheckingType { get set }
+  @available(iOS 17.0, *)
+  var inlinePredictionType: UITextInlinePredictionType { get set }
+  var keyboardType: UIKeyboardType { get set }
+  var autocapitalizationType: UITextAutocapitalizationType { get set }
+}
+
+extension DnnTextField: NativeEditor {
+  var suffixButton: UIButton? { rightView as? UIButton }
+  var editValue: String {
+    get { text ?? "" }
+    set { text = newValue }
+  }
+}
+
+private final class DnnTextArea: UITextView, NativeEditor {
+  let hint = UILabel()
+  var outline: DnnFieldOutline? { didSet { paintOutline() } }
+  var inError = false { didSet { if oldValue != inError { paintOutline() } } }
+  var onTab: ((Int) -> Void)?
+
+  func paintOutline() {
+    guard let row = superview else { return }
+    outline?.paint(on: row, enabled: isEnabled, focused: isFirstResponder, error: inError)
+  }
+
+  override var keyCommands: [UIKeyCommand]? {
+    guard onTab != nil else { return super.keyCommands }
+    return (super.keyCommands ?? []) + DnnTextField.tabCommands(action: #selector(traverse(_:)))
+  }
+
+  @objc private func traverse(_ command: UIKeyCommand) {
+    onTab?(command.modifierFlags.contains(.shift) ? -1 : 1)
+  }
+
+  var suffixButton: UIButton? {
+    (superview as? UIStackView)?.arrangedSubviews.last as? UIButton
+  }
+
+  var isEnabled: Bool {
+    get { isUserInteractionEnabled }
+    set {
+      if !newValue && isFirstResponder { resignFirstResponder() }
+      isUserInteractionEnabled = newValue
+      suffixButton?.isEnabled = newValue
+      paintOutline()
+      if newValue { accessibilityTraits.remove(.notEnabled) }
+      else { accessibilityTraits.insert(.notEnabled) }
+    }
+  }
+  var editValue: String {
+    get { text ?? "" }
+    set {
+      text = newValue
+      hint.isHidden = !newValue.isEmpty
+    }
+  }
+
+  func prepare(lines: Int) {
+    hint.isAccessibilityElement = false
+    hint.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(hint)
+    let inset = textContainerInset
+    let pad = textContainer.lineFragmentPadding
+    NSLayoutConstraint.activate([
+      heightAnchor.constraint(equalToConstant: ceil((font?.lineHeight ?? 20) * CGFloat(lines))
+        + inset.top + inset.bottom),
+      hint.topAnchor.constraint(equalTo: topAnchor, constant: inset.top),
+      hint.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset.left + pad),
+      hint.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor,
+                                  constant: -inset.left - inset.right - 2 * pad),
+    ])
+  }
+}
+
+/// Report Return before a change of first responder can end editing.
+private class TextFieldDelegate: NSObject, UITextFieldDelegate, UITextViewDelegate {
+  var onEdit: ((NativeEditor, String) -> Void)?
+  var onReturn: ((DnnTextField) -> Void)?
 
   /// The node a field was built from, for what it says about typing.
-  var nodeFor: ((UITextField) -> [String: Any]?)?
+  var nodeFor: ((NativeEditor) -> [String: Any]?)?
 
   /// A field that asked to hear about it was tapped.
-  var onTap: ((UITextField) -> Void)?
+  var onTap: ((NativeEditor) -> Void)?
 
   /// A tap on a field is the field about to take the keyboard. A `tappable`
   /// one reports it, and a `readOnly` one stops there: it shows its value and
   /// opens whatever the app opens, without a keyboard coming up over it.
   func textFieldShouldBeginEditing(_ textField: UITextField) -> Bool {
+    guard let field = textField as? DnnTextField else { return false }
+    return shouldBegin(field)
+  }
+
+  func textViewShouldBeginEditing(_ textView: UITextView) -> Bool {
+    guard let area = textView as? DnnTextArea else { return false }
+    return shouldBegin(area)
+  }
+
+  private func shouldBegin(_ textField: NativeEditor) -> Bool {
+    guard textField.isEnabled else { return false }
     guard let node = nodeFor?(textField) else { return true }
     if node["tappable"] as? Bool == true { onTap?(textField) }
     return !(node["readOnly"] as? Bool ?? false)
@@ -7593,28 +7769,52 @@ private class TextFieldDelegate: NSObject, UITextFieldDelegate {
     _ textField: UITextField, shouldChangeCharactersIn range: NSRange,
     replacementString string: String
   ) -> Bool {
+    guard let field = textField as? DnnTextField else { return false }
+    return accepts(field, range, string)
+  }
+
+  func textView(_ view: UITextView, shouldChangeTextIn range: NSRange,
+                replacementText string: String) -> Bool {
+    guard let area = view as? DnnTextArea else { return false }
+    return accepts(area, range, string)
+  }
+
+  func textViewDidChange(_ view: UITextView) {
+    guard let area = view as? DnnTextArea else { return }
+    area.hint.isHidden = !area.text.isEmpty
+    onEdit?(area, "change")
+  }
+
+  func textViewDidBeginEditing(_ view: UITextView) {
+    guard let area = view as? DnnTextArea else { return }
+    area.paintOutline()
+    onEdit?(area, "focus")
+  }
+
+  func textViewDidEndEditing(_ view: UITextView) {
+    guard let area = view as? DnnTextArea else { return }
+    area.paintOutline()
+    onEdit?(area, "blur")
+  }
+
+  private func accepts(_ textField: NativeEditor, _ range: NSRange, _ string: String) -> Bool {
     guard let node = nodeFor?(textField) else { return true }
     if node["readOnly"] as? Bool == true { return false }
     guard let limit = (node["maxLength"] as? NSNumber)?.intValue, limit > 0 else {
       return true
     }
-    let current = (textField.text ?? "") as NSString
+    let current = textField.editValue as NSString
     guard range.location + range.length <= current.length else { return true }
     let next = current.replacingCharacters(in: range, with: string)
     // Deleting is always allowed, so a value already too long can be fixed.
-    return next.count <= limit || next.count <= (textField.text ?? "").count
+    return next.count <= limit || next.count <= textField.editValue.count
   }
 
   func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-    // UIKit has no Previous key. Use the requested action for traversal.
-    let action = nodeFor?(textField)?["textInputAction"] as? String
-    if (action == "next" || action == "previous"),
-      onTraverse?(textField, action == "next" ? 1 : -1) == true
-    {
-      return false
-    }
-    textField.resignFirstResponder()
-    return true
+    // Resigning first can suppress editingDidEndOnExit. Handle every
+    // action here, including the Done key that carries Previous.
+    if let field = textField as? DnnTextField { onReturn?(field) }
+    return false
   }
 }
 
@@ -8317,8 +8517,8 @@ private class LazyListScrollDelegate: NSObject, UIScrollViewDelegate {
 
 private extension UIView {
   /// The text field editing within this subtree, if any.
-  func firstResponderTextField() -> UITextField? {
-    if let field = self as? UITextField, field.isFirstResponder { return field }
+  func firstResponderTextField() -> NativeEditor? {
+    if let field = self as? NativeEditor, field.isFirstResponder { return field }
     for sub in subviews {
       if let found = sub.firstResponderTextField() { return found }
     }
@@ -8326,10 +8526,10 @@ private extension UIView {
   }
 
   /// The text field carrying [identifier] in this subtree, if any.
-  func textField(withIdentifier identifier: String) -> UITextField? {
+  func textField(withIdentifier identifier: String) -> NativeEditor? {
     // Never restore editing to the page underneath a newly opened modal.
     if accessibilityElementsHidden { return nil }
-    if let field = self as? UITextField, field.accessibilityIdentifier == identifier {
+    if let field = self as? NativeEditor, field.accessibilityIdentifier == identifier {
       return field
     }
     for sub in subviews {

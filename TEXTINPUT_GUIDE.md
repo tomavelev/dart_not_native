@@ -129,9 +129,20 @@ TextField(
 )
 ```
 
-By default, `TextInputAction.next` and `TextInputAction.previous` follow the
-fields in reading order. iOS uses Done for Previous. A multi-line field
-keeps its newline key.
+For single-line fields, `TextInputAction.next` and `TextInputAction.previous`
+submit the current value once and move to the next or previous editable
+field in reading order. Both skip disabled fields. On iOS, Previous uses
+the Done key and still moves backward. Android uses Done for
+`continueAction`, `join`, `route` and `emergencyCall`. The keyboard may show
+an icon in place of a word.
+
+On Android and iOS, Return in a multiline field inserts a line break and
+keeps the field focused. It does not call `onSubmitted`. Set `maxLines` to
+a value greater than one to try it. On iOS these fields use a scrollable
+`UITextView`. Secure entry stays single-line.
+
+The [native keyboard flow](maestro/native/README.md#keyboard-actions)
+shows the focused field, the submitted value and the submission count.
 
 ### Choosing a field order
 
