@@ -3058,10 +3058,15 @@ class NativeUIRenderer {
     }
     view.translatesAutoresizingMaskIntoConstraints = false
     container.addSubview(view)
+    // A centered, width-capped panel can be narrower than its cap. Offer
+    // grids and expanding rows the available width, leaving the cap in force.
+    let panel = child["type"] as? String == "Box" && finite(child["maxWidth"]) != nil
+    if panel && fillsWidth(child) {
+      dnnFill(view, container, horizontal: true).isActive = true
+    }
     // Text and shrink-wrapped columns need a width limit to wrap long lines.
-    // Leave expanding stacks alone: a grid cell can start at zero width,
-    // which would squeeze a title to the width of the icon below it.
-    if view is UILabel
+    // Leave uncapped stacks alone: a grid cell can start at zero width.
+    if view is UILabel || panel
       || (child["type"] as? String == "Column" && child["mainAxisSize"] as? String == "min")
     {
       let limit = view.widthAnchor.constraint(lessThanOrEqualTo: container.widthAnchor)
@@ -7607,7 +7612,7 @@ class NativeUIRenderer {
     case "Row", "HStack":
       // Unless it said `mainAxisSize: 'min'`: a row as wide as its children.
       return node["mainAxisSize"] as? String != "min"
-    case "TextField", "Slider", "Wrap", "Divider":
+    case "TextField", "Slider", "Wrap", "Divider", "GridView":
       return true
     case "Image":
       return node["fillWidth"] as? Bool == true
@@ -7623,6 +7628,8 @@ class NativeUIRenderer {
       return firstChild(node).map(fillsWidth) ?? false
     case "Padding", "Expanded":
       return firstChild(node).map(fillsWidth) ?? false
+    case "Column" where node["crossAxisAlignment"] as? String == "stretch":
+      return true
     case "Column", "VStack", "Card":
       return childNodes(node).contains(where: fillsWidth)
     case "Stack":

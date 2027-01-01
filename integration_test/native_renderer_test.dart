@@ -586,6 +586,90 @@ void main() {
     expect(rect.width, closeTo(width - 32, 1));
   }, skip: !Platform.isIOS);
 
+  testWidgets('centered iOS grids fill their panel up to its width limit', (
+    tester,
+  ) async {
+    WidgetNode panel(String id, double cap) => UIBuilder.center(
+      child: UIBuilder.box(
+        maxWidth: cap,
+        child: UIBuilder.column(
+          children: [
+            UIBuilder.padding(
+              top: 4,
+              child: UIBuilder.grid(
+                crossAxisCount: 2,
+                children: [UIBuilder.text('1'), UIBuilder.text('2')],
+              ),
+            ),
+            flutterSlotNode(
+              slotId: id,
+              height: 8,
+              builder: (_) => const Text(''),
+            ),
+          ],
+        ),
+      ),
+    );
+    final app = _EveryNodeApp(
+      () => UIBuilder.scaffold(
+        body: UIBuilder.column(
+          crossAxisAlignment: 'stretch',
+          children: [
+            panel('grid_narrow', 180),
+            panel('grid_wide', 1200),
+          ],
+        ),
+      ),
+    );
+    app.mount(renderer);
+    addTearDown(app.unmount);
+    final narrow = await slotRect(tester, 'grid_narrow');
+    final wide = await slotRect(tester, 'grid_wide');
+    final view = tester.view;
+    final width = view.physicalSize.width / view.devicePixelRatio;
+    expect(narrow.width, closeTo(180, 1));
+    expect(narrow.x, closeTo((width - 180) / 2, 1));
+    expect(wide.width, closeTo(width, 1));
+    // Four points of padding, a row of two square cells and the marker.
+    expect(wide.y - narrow.y, closeTo(4 + width / 2 + 8, 1));
+  }, skip: !Platform.isIOS);
+
+  testWidgets('a centered iOS panel wraps its contents within the viewport', (
+    tester,
+  ) async {
+    const id = 'panel_width';
+    final app = _EveryNodeApp(
+      () => UIBuilder.scaffold(
+        body: UIBuilder.column(
+          children: [
+            UIBuilder.box(
+              width: 180,
+              child: UIBuilder.center(
+                child: UIBuilder.box(
+                  maxWidth: 320,
+                  child: UIBuilder.column(
+                    crossAxisAlignment: 'stretch',
+                    children: [
+                      UIBuilder.text('A long heading that needs more than one line'),
+                      flutterSlotNode(
+                        slotId: id,
+                        height: 8,
+                        builder: (_) => const Text(''),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    app.mount(renderer);
+    addTearDown(app.unmount);
+    expect((await slotRect(tester, id)).width, closeTo(180, 1));
+  }, skip: !Platform.isIOS);
+
   testWidgets('centered text wraps within a narrow panel', (tester) async {
     // The distance between each pair of slots is the height UIKit gave the
     // intervening content. Test a label both directly and inside a column.
