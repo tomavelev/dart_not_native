@@ -1281,6 +1281,7 @@ class _ReorderableListViewState extends State<ReorderableListView> {
       return _ReorderRow(
         key: child.key,
         index: index,
+        count: count,
         group: _dragGroup,
         wholeRow: widget.buildDefaultDragHandles,
         onReorder: widget._move,
@@ -1331,6 +1332,7 @@ class _ReorderRow extends StatelessWidget {
   const _ReorderRow({
     super.key,
     required this.index,
+    required this.count,
     required this.group,
     required this.wholeRow,
     required this.onReorder,
@@ -1342,6 +1344,7 @@ class _ReorderRow extends StatelessWidget {
     this.onEnd,
   });
   final int index;
+  final int count;
   final Object group;
   final bool wholeRow;
   final ReorderCallback onReorder;
@@ -1351,6 +1354,44 @@ class _ReorderRow extends StatelessWidget {
   final bool reverse;
   final Map<int, double> lengths;
   final Widget child;
+
+  @override
+  WidgetNode _render(_Owner owner) {
+    final node = super._render(owner);
+    if (count < 2) return node;
+
+    // A row without an enabled handle must stay read-only. Ignore unrelated
+    // draggables, including handles belonging to a nested reorderable list.
+    bool hasHandle(WidgetNode child) {
+      final token = child.props['dragData'];
+      if (token != null) {
+        final data = owner._dragData[token]?.data;
+        if (data is _Reordered &&
+            identical(data.group, group) &&
+            data.index == index) {
+          return true;
+        }
+      }
+      return child.children?.any(hasHandle) ?? false;
+    }
+
+    if (!wholeRow && !hasHandle(node)) return node;
+    final bindings = EventBindings.required;
+    final event = bindings.allocate();
+    bindings.on(event, (data) {
+      final to = data['to'];
+      if (to is int && to >= 0 && to < count && to != index) {
+        onReorder(index, to);
+      }
+    });
+    return _withProps(node, {
+      'reorderEventId': event,
+      'reorderIndex': index,
+      'reorderCount': count,
+      'reorderHorizontal': !vertical,
+      'reorderReverse': reverse,
+    });
+  }
 
   static const Duration _parting = Duration(milliseconds: 160);
 
