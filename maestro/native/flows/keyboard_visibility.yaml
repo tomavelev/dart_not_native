@@ -32,10 +32,13 @@ appId: ${APP_ID}
 
 - tapOn: "(?i)open sheet"
 - assertVisible: "Sheet start"
+# The label can be visible beneath the iOS home indicator while its button
+# is still out of reach. Scroll before focusing, never during the assertions.
 - scrollUntilVisible:
     element:
       text: "(?i)focus Sheet"
     direction: DOWN
+    centerElement: true
 - tapOn: "(?i)focus Sheet"
 - assertVisible: "(?i)dismiss Sheet"
 - waitForAnimationToEnd

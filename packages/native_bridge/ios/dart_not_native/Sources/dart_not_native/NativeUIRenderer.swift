@@ -2437,7 +2437,11 @@ class NativeUIRenderer {
     switch node["type"] as? String {
     case "Padding", "SafeArea":
       return firstChild(node).map(bodyHugs) ?? true
-    case "Text", "TextField", "Button", "Image", "Icon", "Row", "HStack", "Wrap",
+    case "Row":
+      // A stretched row passes the available height to its children. Hugging
+      // a short page here puts its floating button over the last row.
+      return node["crossAxisAlignment"] as? String != "stretch"
+    case "Text", "TextField", "Button", "Image", "Icon", "HStack", "Wrap",
       "Checkbox", "Toggle", "Radio", "Slider", "Dropdown", "SizedBox":
       return true
     case "Box":
@@ -3054,6 +3058,16 @@ class NativeUIRenderer {
     }
     view.translatesAutoresizingMaskIntoConstraints = false
     container.addSubview(view)
+    // Text and shrink-wrapped columns need a width limit to wrap long lines.
+    // Leave expanding stacks alone: a grid cell can start at zero width,
+    // which would squeeze a title to the width of the icon below it.
+    if view is UILabel
+      || (child["type"] as? String == "Column" && child["mainAxisSize"] as? String == "min")
+    {
+      let limit = view.widthAnchor.constraint(lessThanOrEqualTo: container.widthAnchor)
+      limit.priority = UILayoutPriority(999)
+      limit.isActive = true
+    }
     NSLayoutConstraint.activate([
       view.centerXAnchor.constraint(equalTo: container.centerXAnchor),
       view.centerYAnchor.constraint(equalTo: container.centerYAnchor),
