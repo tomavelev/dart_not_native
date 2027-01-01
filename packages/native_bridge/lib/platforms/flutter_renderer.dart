@@ -428,6 +428,36 @@ class FlutterUIRenderer
         _ => wrap(built),
       };
 
+  // Put the existing popup portal around the trigger, not around the
+  // entire host. Only rebuild the path to the pressed button.
+  static WidgetNode? _attachPopup(
+    WidgetNode node,
+    String anchor,
+    WidgetNode menu,
+  ) {
+    if (node.props['popupMenuButton'] == true &&
+        node.props['popupAnchor'] == anchor) {
+      return WidgetNode(
+        type: 'Overlay',
+        props: const {},
+        children: [node, menu],
+      );
+    }
+    final children = node.children;
+    if (children == null) return null;
+    for (var i = 0; i < children.length; i++) {
+      final child = _attachPopup(children[i], anchor, menu);
+      if (child != null) {
+        return WidgetNode(
+          type: node.type,
+          props: node.props,
+          children: [...children]..[i] = child,
+        );
+      }
+    }
+    return null;
+  }
+
   Widget _buildNode(WidgetNode node, BuildContext context) {
     final p = node.props;
     final children = node.children ?? const <WidgetNode>[];
@@ -659,6 +689,15 @@ class FlutterUIRenderer
             ),
             child: buildNode(children.first, context),
           );
+        }
+        if (children.length == 2 &&
+            children.last.type == 'Dialog' &&
+            Overlay.maybeOf(context) != null) {
+          final anchor = children.last.props['popupAnchor'];
+          if (anchor is String) {
+            final tree = _attachPopup(children.first, anchor, children.last);
+            if (tree != null) return buildNode(tree, context);
+          }
         }
         // Later children on top, each given the whole area rather than
         // scrolling with the screen underneath.
@@ -5189,6 +5228,23 @@ class _HostedPopup extends StatefulWidget {
 
 class _HostedPopupState extends State<_HostedPopup> {
   final _controller = OverlayPortalController()..show();
+  final _menuFocus = FocusScopeNode();
+
+  @override
+  void initState() {
+    super.initState();
+    // The trigger may already have keyboard focus. Transfer it once the
+    // portal has attached the menu so Tab stays among the choices.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _menuFocus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _menuFocus.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => OverlayPortal.overlayChildLayoutBuilder(
@@ -5213,7 +5269,7 @@ class _HostedPopupState extends State<_HostedPopup> {
               delegate: _PopupLayout(
                 anchor.shift(-Offset(padding.left, padding.top)),
               ),
-              child: widget.panel,
+              child: FocusScope(node: _menuFocus, child: widget.panel),
             ),
           ),
         ],
