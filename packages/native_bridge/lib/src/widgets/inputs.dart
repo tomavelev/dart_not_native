@@ -1195,7 +1195,12 @@ class FormFieldState<T> extends State<FormField<T>> {
     return !hasError;
   }
 
-  void _validate() => _errorText = widget.validator?.call(_value);
+  void _validate() {
+    // A forced error supplies the result without invoking the validator.
+    _errorText = widget.forceErrorText == null
+        ? widget.validator?.call(_value)
+        : null;
+  }
 
   /// The user changed the field to [value].
   void didChange(T? value) {
@@ -1396,10 +1401,9 @@ class _TextFormFieldState extends FormFieldState<String> {
     setValue(value);
     _interacted = true;
     Form.maybeOf(context)?._fieldDidChange();
-    // The platform field already shows what was typed, so there is nothing
-    // to redraw - unless an error is showing, or would be: then every edit
-    // re-checks it, and the message goes as soon as the value is right.
-    if (_errorText != null || _autovalidates) setState(_validate);
+    // Manual validation keeps its last result until validate() or reset().
+    // In automatic modes build() runs the validator on the updated value.
+    if (_autovalidates) setState(() {});
   }
 
   @override

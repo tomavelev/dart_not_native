@@ -1078,12 +1078,15 @@ void main() {
       expect(tester.get('plan').props['error'], 'Choose one');
 
       await tester.typeInto('email', 'a@b.co');
-      // The error goes as soon as the value is right.
-      expect(tester.get('email').props.containsKey('error'), isFalse);
       await tester.emit(tester.eventIdOf('plan'), {'index': 1});
       expect(tester.get('plan').props['selectedIndex'], 1);
+      // Both fields keep the last manual result through edits and redraws.
+      expect(tester.get('email').props['error'], 'Not an email');
+      expect(tester.get('plan').props['error'], 'Choose one');
 
       expect(formKey.currentState!.validate(), isTrue);
+      expect(tester.get('email').props.containsKey('error'), isFalse);
+      expect(tester.get('plan').props.containsKey('error'), isFalse);
       formKey.currentState!.save();
       expect(saved, 'a@b.co');
 
