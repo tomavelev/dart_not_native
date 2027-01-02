@@ -1,0 +1,64 @@
+# A tile's label and its native control should be one TalkBack stop.
+# entry: android=lib/main_native_gallery.dart
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Choose"
+    timeout: 30000
+- tapOn: "Choose"
+- extendedWaitUntil:
+    visible:
+      id: "terms"
+    timeout: 5000
+
+# A second match means TalkBack can stop on both the tile and the control.
+- assertNotVisible:
+    text: "Accept the terms"
+    index: 1
+- assertNotVisible:
+    text: "Send me alerts"
+    index: 1
+- assertNotVisible:
+    text: "Free plan"
+    index: 1
+- assertNotVisible:
+    text: "Pro plan"
+    index: 1
+
+- assertVisible:
+    id: "terms"
+    text: "Accept the terms"
+    checked: false
+- assertVisible:
+    id: "alerts"
+    text: "Send me alerts"
+    checked: false
+- assertVisible:
+    id: "plan_free"
+    text: "Free plan"
+    checked: true
+- assertVisible:
+    id: "plan_pro"
+    text: "Pro plan"
+    checked: false
+- tapOn:
+    id: "terms"
+- tapOn:
+    id: "alerts"
+- tapOn:
+    id: "plan_pro"
+- assertVisible:
+    id: "terms"
+    checked: true
+- assertVisible:
+    id: "alerts"
+    checked: true
+- assertVisible:
+    id: "plan_free"
+    checked: false
+- assertVisible:
+    id: "plan_pro"
+    checked: true
+- assertVisible: "Terms: accepted, alerts: on, plan: pro"

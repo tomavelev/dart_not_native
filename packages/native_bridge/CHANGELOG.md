@@ -15,6 +15,8 @@ root has the checklist and the tagging convention.
   actions to stack at large text sizes.
 - Fixed iOS layouts where an empty spacer could collapse a scrolling list,
   a centered grid could disappear, or a panel could extend past the screen.
+- Fixed duplicate TalkBack focus stops on Android checkbox, switch and radio
+  list tiles. Each simple row now announces its name, role and state together.
 
 Everything since 0.1.0. The headline is that the native renderers stopped being
 code that had never run: both now draw the whole vocabulary on real hardware.

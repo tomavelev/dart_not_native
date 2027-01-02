@@ -145,6 +145,97 @@ void main() {
   });
 
   group('a control in a list tile is named by the tile', () {
+    test('a checkable row carries its name and only enabled rows act', () {
+      final tiles = [
+        CheckboxListTile(
+          key: const ValueKey('terms'),
+          title: const Text('Terms'),
+          subtitle: const Text('Required'),
+          value: false,
+          onChanged: (_) {},
+        ),
+        const SwitchListTile(
+          key: ValueKey('alerts'),
+          title: Text('Alerts'),
+          value: true,
+          onChanged: null,
+        ),
+        RadioListTile<int>(
+          key: const ValueKey('plan'),
+          title: const Text('Plan'),
+          value: 1,
+          groupValue: 1,
+          onChanged: (_) {},
+        ),
+      ];
+      final rows = tiles.map((tile) => _nodes(tile).first.props).toList();
+      expect(rows.map((row) => row['checkableTileLabel']), [
+        'Terms, Required',
+        'Alerts',
+        'Plan',
+      ]);
+      expect(rows[0]['tapEventId'], isNotNull);
+      expect(rows[1]['tapEventId'], isNull);
+      expect(rows[2]['tapEventId'], isNotNull);
+    });
+
+    test('a secondary action must stay independently reachable', () {
+      final tile = SwitchListTile(
+        title: const Text('Alerts'),
+        value: true,
+        onChanged: (_) {},
+        secondary: IconButton(
+          tooltip: 'Details',
+          icon: const Icon(Icons.info),
+          onPressed: () {},
+        ),
+      );
+      expect(_nodes(tile).first.props, isNot(contains('checkableTileLabel')));
+    });
+
+    test('a link in a rich title stays separate from the checkbox', () {
+      final link = TapGestureRecognizer()..onTap = () {};
+      addTearDown(link.dispose);
+      final tile = CheckboxListTile(
+        title: Text.rich(
+          TextSpan(
+            text: 'Accept the ',
+            children: [TextSpan(text: 'terms', recognizer: link)],
+          ),
+        ),
+        value: false,
+        onChanged: (_) {},
+      );
+      expect(_nodes(tile).first.props, isNot(contains('checkableTileLabel')));
+    });
+
+    test('a standalone switch keeps its own action in a passive row', () {
+      final tile = ListTile(
+        internalAddSemanticForOnTap: false,
+        title: const Text('Account'),
+        trailing: Switch(value: true, onChanged: (_) {}),
+      );
+      expect(_nodes(tile).first.props, isNot(contains('checkableTileLabel')));
+    });
+
+    test('spoken titles and custom subtitles stay accessible', () {
+      final tile = CheckboxListTile(
+        title: const Text('SMS', semanticsLabel: 'Text messages'),
+        controlAffinity: ListTileControlAffinity.leading,
+        secondary: const Icon(Icons.info),
+        value: true,
+        onChanged: (_) {},
+      );
+      expect(_nodes(tile).first.props['checkableTileLabel'], 'Text messages');
+      final custom = CheckboxListTile(
+        title: const Text('SMS'),
+        subtitle: TextButton(onPressed: () {}, child: const Text('Details')),
+        value: true,
+        onChanged: (_) {},
+      );
+      expect(_nodes(custom).first.props, isNot(contains('checkableTileLabel')));
+    });
+
     test('control tiles do not add a competing button role', () {
       for (final tile in [
         CheckboxListTile(value: false, onChanged: (_) {}),

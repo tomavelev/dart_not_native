@@ -213,6 +213,9 @@ internal class NodeAccessibility(private val inner: AccessibilityDelegateCompat?
     /** Whether a box that is a toggle is on; null for one that is not a toggle. */
     var selected: Boolean? = null
 
+    /** A checkable list tile presents the state on the whole row. */
+    var checked: Boolean? = null
+
     /** A box that stands for a control which is switched off. */
     var disabled: Boolean = false
     var semanticTap: (() -> Unit)? = null
@@ -237,6 +240,10 @@ internal class NodeAccessibility(private val inner: AccessibilityDelegateCompat?
         // "Selected", as Flutter's own filter chip says it - and the state a
         // device test can ask for (`selected=true`).
         selected?.let { info.isSelected = it }
+        checked?.let {
+            info.isCheckable = true
+            info.isChecked = it
+        }
         text?.let { info.text = it }
         if (semanticTap != null) {
             info.isClickable = true
@@ -292,6 +299,10 @@ internal class NodeAccessibility(private val inner: AccessibilityDelegateCompat?
     override fun onInitializeAccessibilityEvent(host: View, event: AccessibilityEvent) {
         if (inner != null) inner.onInitializeAccessibilityEvent(host, event)
         else super.onInitializeAccessibilityEvent(host, event)
+        checked?.let {
+            event.className = className
+            event.isChecked = it
+        }
     }
 
     override fun onRequestSendAccessibilityEvent(
@@ -1456,7 +1467,7 @@ internal open class BoxLayout(context: Context, private val host: ViewHost) :
     /** The node's `tooltip`, which names a box that has no label and no text. */
     var tooltipLabel: String? = null
 
-    /** `excludeSemantics`: what is inside is not there for a screen reader. */
+    /** The box excludes its descendants or represents them as one control. */
     var hidesChildren = false
         set(value) {
             field = value
@@ -1466,6 +1477,12 @@ internal open class BoxLayout(context: Context, private val host: ViewHost) :
     override fun onViewAdded(child: View) {
         super.onViewAdded(child)
         hide(child)
+    }
+
+    // Services requesting unimportant views would otherwise see both the
+    // row and its nested control with the same accessibility ID.
+    override fun addChildrenForAccessibility(outChildren: ArrayList<View>) {
+        if (!hidesChildren) super.addChildrenForAccessibility(outChildren)
     }
 
     private fun hide(child: View) {

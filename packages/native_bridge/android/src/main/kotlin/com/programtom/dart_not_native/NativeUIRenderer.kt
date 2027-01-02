@@ -89,6 +89,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.ancestors
+import androidx.core.view.descendants
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.updatePadding
 import androidx.core.widget.TextViewCompat
@@ -1812,7 +1813,9 @@ class NativeUIRenderer(
             return reconcileLazyList(view, oldNode, newNode).also { if (it) identify(view, newNode) }
         }
         if (!patchSelf(view, oldNode, newNode)) return false
-        identify(view, newNode)
+        // A checkable row inherits its state from the patched child below.
+        val checkableTile = view is BoxLayout && newNode["checkableTileLabel"] != null
+        if (!checkableTile) identify(view, newNode)
         // A slot's child is the fallback for renderers with no engine to show
         // through; there is no view of it here to walk.
         if (newNode["type"] == "FlutterSlot") return true
@@ -1840,6 +1843,7 @@ class NativeUIRenderer(
         for (i in newKids.indices) {
             if (!tryPatch(childViews[i], oldKids[i], newKids[i])) return false
         }
+        if (checkableTile) identify(view, newNode)
         return true
     }
 
@@ -2735,7 +2739,11 @@ class NativeUIRenderer(
      */
     private fun identify(view: View, node: Map<*, *>) {
         turn(view, node)
+        val control = if (view is BoxLayout && node["checkableTileLabel"] != null) {
+            view.descendants.filterIsInstance<CompoundButton>().firstOrNull()
+        } else null
         val id = (node["id"] as? String)?.takeIf { it.isNotEmpty() }
+            ?: control?.let { NodeAccessibility.of(it).resourceName }
         // The field is what a test fills and reads, not the layout around it.
         val target = when (node["type"]) {
             "TextField", "Dropdown" -> findEditText(view) ?: view
@@ -2782,6 +2790,20 @@ class NativeUIRenderer(
         // On or off, for a box that is a toggle - a filter chip's tick is a
         // picture, and says nothing to a reader.
         access.selected = if (node["type"] == "Box") node["selected"] as? Boolean else null
+        if (control != null || access.checked != null) {
+            access.checked = control?.isChecked
+            if (control != null) {
+                access.disabled = access.disabled || !control.isEnabled
+                access.className = when (control) {
+                    is RadioButton -> RadioButton::class.java.name
+                    is SwitchCompat -> android.widget.Switch::class.java.name
+                    else -> CheckBox::class.java.name
+                }
+            }
+            // Android supplies the localized state and notifies TalkBack on changes.
+            val state = control?.let { ViewCompat.getStateDescription(it) }
+            ViewCompat.setStateDescription(target, state)
+        }
         when (node["type"]) {
             "Icon" -> access.text = node["semanticLabel"] as? String ?: ""
             // "Loading", said by name: a bare ring is announced as nothing.
@@ -6398,15 +6420,18 @@ class NativeUIRenderer(
             }
         )
         // The name, then the state said after it ("Upload, 40%").
+        val tile = node["checkableTileLabel"] as? String
         val label = listOfNotNull(
-            node["semanticLabel"] as? String,
+            node["semanticLabel"] as? String ?: tile,
             node["semanticValue"] as? String,
         ).joinToString(", ").ifEmpty { null }
         if (box.contentDescription != label) box.contentDescription = label
         val live = if (node["liveRegion"] == true) View.ACCESSIBILITY_LIVE_REGION_POLITE
         else View.ACCESSIBILITY_LIVE_REGION_NONE
         if (box.accessibilityLiveRegion != live) box.accessibilityLiveRegion = live
-        val hides = node["excludeSemantics"] == true
+        // The row already speaks the control's label, role and state.
+        // Its visible children still handle touch, but add no focus stops.
+        val hides = node["excludeSemantics"] == true || tile != null
         if (box.hidesChildren != hides) box.hidesChildren = hides
         val tooltip = node["tooltip"] as? String
         box.semanticControl = node["semanticTapEventId"] != null ||

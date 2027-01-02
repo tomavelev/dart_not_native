@@ -177,6 +177,13 @@ their labels *and their states*, and that tapping one moves the state a
 screen reader would read. On iOS that state is a trait rather than a picture,
 which is the only way it can be read at all.
 
+`a11y_tiles_android.yaml` checks the gallery's **Choose** tab for duplicate
+accessibility targets. Each checkbox, switch and radio tile should have one
+name and expose its state on the same ID before and after a tap. For a spoken
+check, explore **Accept the terms** with TalkBack, then swipe right through
+**Send me alerts**, **Free plan** and **Pro plan**. Each swipe should reach
+the next tile. Double-tap a choice and listen for the changed state.
+
 `gallery_touch.yaml`, `gallery_choose.yaml` and `gallery_feedback.yaml`
 (2026-10-18) walk the controls gallery's three tabs - tappable and held
 boxes, layers, a dropdown, tabs, a slider, a dialog, a snackbar - which are
