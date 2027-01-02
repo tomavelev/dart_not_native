@@ -730,9 +730,8 @@ class TextField extends Widget {
   Map<String, dynamic> _look(_Owner owner) {
     final style = this.style;
     final decoration = this.decoration;
-    final defaults = decoration == null || decoration is _ErrorOnlyDecoration
-        ? null
-        : _themeOf(owner).inputDecorationTheme;
+    final inheritTheme = decoration != null && decoration is! _ErrorOnlyDecoration;
+    final defaults = inheritTheme ? _themeOf(owner).inputDecorationTheme : null;
     // Resolve each property before choosing the resting border.
     final border =
         decoration?.enabledBorder ??
@@ -779,6 +778,9 @@ class TextField extends Widget {
                     defaults?.fillColor ??
                     _themeOf(owner).colorScheme.onSurface.withOpacity(0.06))
                 ._hex,
+      // A widget without a border inherits the surrounding input theme.
+      // Raw TextField nodes keep their original renderer default.
+      if (border == null && inheritTheme) 'useThemeBorder': true,
       if (border != null)
         'border': switch (border) {
           OutlineInputBorder() => 'outline',

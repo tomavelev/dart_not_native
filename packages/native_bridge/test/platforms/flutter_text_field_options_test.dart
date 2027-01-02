@@ -14,6 +14,43 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('unspecified widget borders inherit the Flutter input theme', (
+    tester,
+  ) async {
+    const border = UnderlineInputBorder(borderSide: BorderSide(width: 3));
+    final app = d.hostApp(
+      const d.Column(
+        children: [
+          d.TextFormField(decoration: d.InputDecoration(labelText: 'Title')),
+          d.TextField(decoration: d.InputDecoration(labelText: 'Description')),
+          d.TextFormField(
+            decoration: d.InputDecoration(border: d.OutlineInputBorder()),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          inputDecorationTheme: const InputDecorationThemeData(border: border),
+        ),
+        home: Scaffold(body: NativeUIAppHost(app: app)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final fields = tester
+        .widgetList<TextField>(find.byType(TextField))
+        .toList();
+    final decorators = tester
+        .widgetList<InputDecorator>(find.byType(InputDecorator))
+        .toList();
+    for (final index in [0, 1]) {
+      expect(fields[index].decoration!.border, isNull);
+      expect(decorators[index].decoration.border, border);
+    }
+    expect(decorators.last.decoration.border, isA<OutlineInputBorder>());
+  });
+
   testWidgets('Go sends the current value once and closes the keyboard', (
     tester,
   ) async {

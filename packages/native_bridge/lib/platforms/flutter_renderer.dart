@@ -3837,11 +3837,9 @@ class _NodeTextFieldState extends State<_NodeTextField> {
           ),
           final icon => icon,
         },
-        // The outline the app asked for; an outlined box when it asked for
-        // none, which is what every field here was. Given a side, every
-        // state draws it - Flutter would otherwise keep its own colours for
-        // a field at rest and one with the caret in it.
-        border: _border(p),
+        // Let InputDecorator resolve widget defaults from the Flutter theme.
+        // A raw node without a border still gets the original outline.
+        border: p['useThemeBorder'] == true ? null : _border(p),
         enabledBorder: p['borderColor'] == null ? null : _border(p),
         focusedBorder:
             p['borderColor'] == null && p['focusedBorderColor'] == null
