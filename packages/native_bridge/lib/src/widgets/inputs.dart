@@ -1231,7 +1231,28 @@ class FormFieldState<T> extends State<FormField<T>> {
   Widget build(BuildContext context) {
     if (_autovalidates) _validate();
     Form.maybeOf(context)?._fields.add(this);
-    return buildField(context);
+    return _buildWithSemantics(context);
+  }
+
+  Widget _buildWithSemantics(BuildContext context) => _FieldSemantics(
+    _validationResult,
+    buildField(context),
+  );
+
+  String get _validationResult => hasError ? 'invalid' : 'valid';
+}
+
+class _FieldSemantics extends Widget {
+  const _FieldSemantics(this.result, this.child);
+
+  final String result;
+  final Widget child;
+
+  @override
+  WidgetNode _render(_Owner owner) {
+    return _withProps(_passOn(owner, this, child), {
+      'validationResult': result,
+    });
   }
 }
 
@@ -1591,6 +1612,7 @@ WidgetNode _dropdown<T>(
   String? label,
   String? hint,
   String? error,
+  String? validationResult,
   String? id,
 }) {
   final choices = items ?? const [];
@@ -1622,7 +1644,10 @@ WidgetNode _dropdown<T>(
     outlined: outlined,
     id: id,
   );
-  return expanded ? UIBuilder.box(expand: 'width', child: node) : node;
+  final field = validationResult == null
+      ? node
+      : _withProps(node, {'validationResult': validationResult});
+  return expanded ? UIBuilder.box(expand: 'width', child: field) : field;
 }
 
 /// One of a list, chosen from the platform's own menu.
@@ -1743,7 +1768,7 @@ class _DropdownFormFieldState<T> extends FormFieldState<T> {
   }
 
   @override
-  Widget buildField(BuildContext context) => _NodeWidget((owner) {
+  Widget _buildWithSemantics(BuildContext context) => _NodeWidget((owner) {
     final field = _field;
     final decoration = field.decoration;
     final changed = field.onChanged;
@@ -1763,6 +1788,8 @@ class _DropdownFormFieldState<T> extends FormFieldState<T> {
       label: decoration.labelText ?? _stringOf(decoration.label, owner),
       hint: decoration.hintText ?? _plainText(field.hint, owner),
       error: errorText ?? decoration.errorText,
+      // Keep the result on the button inside the optional expansion box.
+      validationResult: _validationResult,
       id: _idOf(field.key),
     );
   });

@@ -390,6 +390,21 @@ class FlutterUIRenderer
         ),
       );
     }
+    final validation = switch (node.props['validationResult']) {
+      'valid' => ui.SemanticsValidationResult.valid,
+      'invalid' => ui.SemanticsValidationResult.invalid,
+      _ => null,
+    };
+    if (validation != null) {
+      built = _inside(
+        built,
+        (child) => Semantics(
+          container: true,
+          validationResult: validation,
+          child: child,
+        ),
+      );
+    }
     if (node.props['mergeSemantics'] == true) {
       built = _inside(built, (child) => MergeSemantics(child: child));
     }
@@ -3105,7 +3120,8 @@ class FlutterUIRenderer
     );
     // A scrolling dialog can expose the floating label separately from
     // the button. Announce both together even after the selection changes.
-    final field = label == null
+    // A form field already has a semantics container for its validation result.
+    final field = label == null || p['validationResult'] != null
         ? decorator
         : Semantics(container: true, child: decorator);
     // A standalone dropdown in a Row receives unbounded width. Measure
