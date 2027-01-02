@@ -1885,7 +1885,12 @@ class ListTile extends Widget {
         ],
       ),
     );
-    if (!internalAddSemanticForOnTap) return tile;
+    if (!internalAddSemanticForOnTap) {
+      final label = _checkableTileLabel(owner);
+      return label == null
+          ? tile
+          : _withProps(tile, {'checkableTileLabel': label});
+    }
     // Like Material ListTile, give passive rows an enabled state. This groups
     // their text under an explicit-child parent (such as a dialog) without
     // forcing a new boundary in ordinary lists or absorbing a trailing action.
@@ -1896,6 +1901,31 @@ class ListTile extends Widget {
       else if (_semanticSelected == null)
         'semanticContainer': false,
     });
+  }
+
+  // Android can expose the whole tappable row as the checkable control.
+  // Leave custom content and independent actions in the accessibility tree.
+  String? _checkableTileLabel(_Owner owner) {
+    bool isControl(Widget? w) => w is Checkbox || w is Switch || w is Radio;
+    final leads = isControl(leading);
+    if (leads == isControl(trailing)) return null;
+    final other = leads ? trailing : leading;
+    if (other != null && (other is! Icon || other.semanticLabel != null)) {
+      return null;
+    }
+    String? name(Widget? w) {
+      if (w is Text && w.semanticsLabel != null) return w.semanticsLabel;
+      return _stringOf(w, owner);
+    }
+
+    final label = name(title);
+    final detail = name(subtitle);
+    if (label == null ||
+        label.isEmpty ||
+        (subtitle != null && detail == null)) {
+      return null;
+    }
+    return detail == null || detail.isEmpty ? label : '$label, $detail';
   }
 }
 
