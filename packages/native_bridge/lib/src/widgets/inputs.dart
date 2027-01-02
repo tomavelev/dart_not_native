@@ -318,14 +318,15 @@ enum TextInputAction {
 
 /// Which keyboard a field raises.
 class TextInputType {
-  const TextInputType._(this._name);
+  const TextInputType._(this._name) : signed = false;
 
-  /// A number pad, with a decimal point if [decimal]. [signed] is accepted
-  /// and not carried.
+  /// A number pad with optional decimal input. Flutter also supports [signed].
   const TextInputType.numberWithOptions({bool? signed, bool? decimal})
-    : _name = decimal == true ? 'decimal' : 'number';
+    : _name = decimal == true ? 'decimal' : 'number',
+      signed = signed ?? false;
 
   final String _name;
+  final bool signed;
 
   static const TextInputType text = TextInputType._('text');
   static const TextInputType multiline = TextInputType._('multiline');
@@ -334,18 +335,18 @@ class TextInputType {
   static const TextInputType emailAddress = TextInputType._('email');
   static const TextInputType url = TextInputType._('url');
 
-  // No keyboard of their own on the platforms; they are the text keyboard.
-  static const TextInputType datetime = TextInputType._('text');
-  static const TextInputType visiblePassword = TextInputType._('text');
-  static const TextInputType name = TextInputType._('text');
-  static const TextInputType streetAddress = TextInputType._('text');
-  static const TextInputType none = TextInputType._('text');
+  // Flutter can distinguish these keyboards. Other hosts fall back to text.
+  static const TextInputType datetime = TextInputType._('datetime');
+  static const TextInputType visiblePassword = TextInputType._('visiblePassword');
+  static const TextInputType name = TextInputType._('name');
+  static const TextInputType streetAddress = TextInputType._('streetAddress');
+  static const TextInputType none = TextInputType._('none');
 
   @override
   bool operator ==(Object other) =>
-      other is TextInputType && other._name == _name;
+      other is TextInputType && other._name == _name && other.signed == signed;
   @override
-  int get hashCode => _name.hashCode;
+  int get hashCode => Object.hash(_name, signed);
 }
 
 /// Which letters the keyboard capitalises on its own.
@@ -363,8 +364,7 @@ enum FloatingLabelBehavior {
   /// label and iOS forms do not use one.
   auto,
 
-  /// Drawn as [auto]: a label that is always raised is one the renderers have
-  /// no separate way to draw.
+  /// Always raised on Flutter. Other hosts draw this as [auto].
   always,
 }
 
@@ -698,8 +698,8 @@ class TextField extends Widget {
   /// Ordered platform hints. An empty list supplies no hints, null opts out.
   final Iterable<String>? autofillHints;
 
-  /// Accepted and not carried: the caret's shape and the selection handles
-  /// are the platform field's own.
+  /// The Flutter host supports selection and caret options. Other hosts
+  /// use their platform field's selection and caret defaults.
   final bool? enableInteractiveSelection;
 
   /// The caret's colour (and, on iOS, the selection's); on Android from
@@ -710,9 +710,8 @@ class TextField extends Widget {
   final Radius? cursorRadius;
   final bool? showCursor;
 
-  /// How many lines the field shows. Null in Flutter means "as many as the
-  /// text needs"; a platform field wants a number, so null is drawn as
-  /// [minLines], or four.
+  /// Null lets the field grow with its text on Flutter. Hosts that need a
+  /// finite limit use at least four lines or [minLines], whichever is larger.
   final int? maxLines;
   final int? minLines;
   final int? maxLength;
@@ -732,6 +731,9 @@ class TextField extends Widget {
     final decoration = this.decoration;
     final inheritTheme = decoration != null && decoration is! _ErrorOnlyDecoration;
     final defaults = inheritTheme ? _themeOf(owner).inputDecorationTheme : null;
+    final material = owner.host.renderer is MaterialTextFieldHost;
+    final filled = decoration?.filled ?? defaults?.filled;
+    final fillColor = decoration?.fillColor ?? defaults?.fillColor;
     // Resolve each property before choosing the resting border.
     final border =
         decoration?.enabledBorder ??
@@ -770,17 +772,27 @@ class TextField extends Widget {
       'textColor': ?style?.color?._hex,
       'fontSize': ?style?.fontSize,
       'fontWeight': ?style?.fontWeight?.value,
-      // Filled, in the colour given or a faint wash of what is written on
-      // the surface, which is Material's.
-      if (decoration?.filled ?? defaults?.filled ?? false)
-        'fillColor':
-            (decoration?.fillColor ??
-                    defaults?.fillColor ??
-                    _themeOf(owner).colorScheme.onSurface.withOpacity(0.06))
-                ._hex,
-      // A widget without a border inherits the surrounding input theme.
-      // Raw TextField nodes keep their original renderer default.
-      if (border == null && inheritTheme) 'useThemeBorder': true,
+      if (!material && (filled ?? false))
+        'fillColor': (fillColor ??
+                _themeOf(owner).colorScheme.onSurface.withOpacity(0.06))
+            ._hex,
+      if (material) ...{
+        if (inheritTheme) ...{
+          if (border == null) 'useThemeBorder': true,
+          'useThemeFill': true,
+          'filled': ?filled,
+          'fillColor': ?fillColor?._hex,
+        },
+        'isDense': ?decoration?.isDense,
+        'alignLabelWithHint': ?decoration?.alignLabelWithHint,
+        'prefixText': ?decoration?.prefixText,
+        'suffixText': ?decoration?.suffixText,
+        'counterText': ?decoration?.counterText,
+        'helperMaxLines': ?decoration?.helperMaxLines,
+        'errorStyle': ?text(decoration?.errorStyle),
+        if (decoration?.floatingLabelBehavior == FloatingLabelBehavior.always)
+          'alwaysFloatLabel': true,
+      },
       if (border != null)
         'border': switch (border) {
           OutlineInputBorder() => 'outline',
@@ -919,12 +931,27 @@ class TextField extends Widget {
       bindings.onTap('${eventId}_suffix', suffixTap);
     }
     final label = decoration?.labelText ?? _stringOf(decoration?.label, owner);
-    final keyboard = keyboardType?._name;
+    final material = owner.host.renderer is MaterialTextFieldHost;
+    final keyboard = switch (keyboardType?._name) {
+      'datetime' || 'visiblePassword' || 'name' || 'streetAddress' || 'none' ||
+      'text' when !material => null,
+      final type => type,
+    };
     final align = _textAlignName(textAlign, owner);
     final field = WidgetNode(
       type: 'TextField',
       props: {
         ..._look(owner),
+        if (material) ...{
+          if (keyboardType?.signed == true) 'signed': true,
+          'enableInteractiveSelection': ?enableInteractiveSelection,
+          'showCursor': ?showCursor,
+          if (cursorWidth != 2.0) 'cursorWidth': cursorWidth,
+          'cursorHeight': ?cursorHeight,
+          if (cursorRadius case final radius?)
+            'cursorRadius': [radius.x, radius.y],
+          if (maxLines == null) 'unboundedLines': true,
+        },
         if (cursorColor != null) 'cursorColor': cursorColor!._hex,
         'hint': decoration?.hintText ?? '',
         'eventId': eventId,
@@ -958,7 +985,7 @@ class TextField extends Widget {
         if (minLines != null) 'minLines': minLines,
         'textInputAction': textInputAction?.name ??
             (maxLines != 1 && !obscureText ? 'newline' : 'done'),
-        if (keyboard != null && keyboard != 'text') 'keyboardType': keyboard,
+        'keyboardType': ?keyboard,
         if (readOnly) 'readOnly': true,
         if (tap != null) 'tappable': true,
         if (decoration?.helperText != null) 'helper': decoration!.helperText,
@@ -1417,7 +1444,9 @@ class _TextFormFieldState extends FormFieldState<String> {
   @override
   Widget buildField(BuildContext context) {
     final field = _field;
-    assert(_checkProperties(_ownerOf(context), field));
+    final owner = _ownerOf(context);
+    assert(_checkProperties(owner, field));
+    final supportsCaret = owner.host.renderer is MaterialTextFieldHost;
     final decoration = field.decoration;
     return TextField(
       key: field.key is ValueKey ? field.key : null,
@@ -1443,6 +1472,13 @@ class _TextFormFieldState extends FormFieldState<String> {
       minLines: field.minLines,
       maxLength: field.maxLength,
       cursorColor: field.cursorColor,
+      enableInteractiveSelection: supportsCaret
+          ? field.enableInteractiveSelection
+          : null,
+      showCursor: supportsCaret ? field.showCursor : null,
+      cursorWidth: supportsCaret ? field.cursorWidth : 2.0,
+      cursorHeight: supportsCaret ? field.cursorHeight : null,
+      cursorRadius: supportsCaret ? field.cursorRadius : null,
       enabled: widget.enabled,
       onTap: field.onTap,
       onEditingComplete: field.onEditingComplete,

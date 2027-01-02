@@ -22,7 +22,7 @@ bool _checkProperties(_Owner owner, Widget widget) {
   }
 
   switch (widget) {
-    case TextField():
+    case TextField() when owner.host.renderer is! MaterialTextFieldHost:
       check(
         'TextField.enableInteractiveSelection',
         widget.enableInteractiveSelection,
@@ -31,7 +31,7 @@ bool _checkProperties(_Owner owner, Widget widget) {
       check('TextField.cursorHeight', widget.cursorHeight);
       check('TextField.cursorRadius', widget.cursorRadius);
       check('TextField.showCursor', widget.showCursor);
-    case TextFormField():
+    case TextFormField() when owner.host.renderer is! MaterialTextFieldHost:
       check(
         'TextFormField.enableInteractiveSelection',
         widget.enableInteractiveSelection,
