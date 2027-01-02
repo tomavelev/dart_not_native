@@ -1024,6 +1024,10 @@ class Directionality extends InheritedWidget {
     owner._placedOverride = textDirection;
     try {
       final node = super._render(owner);
+      // Several Directionality widgets can share one rendered node, as
+      // when MaterialApp.builder overrides the locale inside a host.
+      // The direction closest to the content wins.
+      if (node.props.containsKey('layoutDirection')) return node;
       return WidgetNode(
         type: node.type,
         props: {...node.props, 'layoutDirection': textDirection.name},

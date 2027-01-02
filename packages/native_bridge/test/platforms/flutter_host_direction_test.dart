@@ -40,6 +40,31 @@ void main() {
     }
   });
 
+  testWidgets('an app builder can override its locale inside a host', (
+    tester,
+  ) async {
+    final app = d.hostApp(
+      d.MaterialApp(
+        locale: const d.Locale('ar'),
+        builder: (context, child) => d.Directionality(
+          textDirection: d.TextDirection.ltr,
+          child: child!,
+        ),
+        home: const d.Row(children: [d.Text('First'), d.Text('Last')]),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: NativeUIAppHost(app: app)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getCenter(find.text('First')).dx,
+      lessThan(tester.getCenter(find.text('Last')).dx),
+    );
+  });
+
   testWidgets('one host inherits RTL while a sibling explicitly requests LTR', (
     tester,
   ) async {
