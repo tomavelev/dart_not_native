@@ -186,6 +186,10 @@ abstract interface class TextDirectionHost {
   bool? get hostRtl;
 }
 
+/// Accepts Material input decoration, caret and selection options and can
+/// lay out an unbounded multiline field. Other hosts retain platform defaults.
+abstract interface class MaterialTextFieldHost {}
+
 /// Supports lazy windows whose first row is at the bottom of the viewport.
 /// Range events and offsets count from that edge.
 abstract interface class ReversedLazyListHost {}

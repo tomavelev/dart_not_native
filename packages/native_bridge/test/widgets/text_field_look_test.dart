@@ -15,6 +15,39 @@ void main() {
   Map<String, dynamic> props(Widget field) =>
       AppTester.widget(Scaffold(body: field)).ofType('TextField').single.props;
 
+  test('other renderers keep their finite lines and keyboard fallbacks', () {
+    final field = props(
+      const TextField(
+        keyboardType: TextInputType.name,
+        decoration: InputDecoration(prefixText: 'Qty ', isDense: true),
+        cursorWidth: 3,
+        maxLines: null,
+      ),
+    );
+    expect(field['maxLines'], 4);
+    for (final key in [
+      'unboundedLines',
+      'keyboardType',
+      'prefixText',
+      'isDense',
+      'cursorWidth',
+      'useThemeFill',
+      'useThemeBorder',
+    ]) {
+      expect(field.containsKey(key), isFalse, reason: key);
+    }
+    final number = props(
+      const TextField(
+        keyboardType: TextInputType.numberWithOptions(
+          signed: true,
+          decimal: true,
+        ),
+      ),
+    );
+    expect(number['keyboardType'], 'decimal');
+    expect(number.containsKey('signed'), isFalse);
+  });
+
   test('keyboard preferences travel independently and omit defaults', () {
     final defaults = props(const TextField());
     expect(defaults.containsKey('autocorrect'), isFalse);

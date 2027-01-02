@@ -54,6 +54,7 @@ class FlutterUIRenderer
         LocalHeroTagHost,
         ReversedLazyListHost,
         TextDirectionHost,
+        MaterialTextFieldHost,
         FrameTickerHost {
   TextDirection? _hostDirection;
 
@@ -3726,8 +3727,12 @@ class _NodeTextFieldState extends State<_NodeTextField> {
   @override
   Widget build(BuildContext context) {
     final p = widget.props;
-    final maxLines = (FlutterUIRenderer._double(p['maxLines']) ?? 1).toInt();
-
+    final obscure = p['obscureText'] == true;
+    final int? maxLines = obscure
+        ? 1
+        : p['unboundedLines'] == true
+        ? null
+        : (FlutterUIRenderer._double(p['maxLines']) ?? 1).toInt();
     final minLines = FlutterUIRenderer._double(p['minLines'])?.toInt();
     final label = FlutterUIRenderer._optString(p['label']);
     // A label floats in the outline unless the app asked for it above the
@@ -3742,18 +3747,28 @@ class _NodeTextFieldState extends State<_NodeTextField> {
       controller: _controller,
       focusNode: _focusNode,
       enabled: p['enabled'] != false,
-      obscureText: p['obscureText'] == true,
+      obscureText: obscure,
       autofillHints: p.containsKey('autofillHints')
           ? (p['autofillHints'] as List?)?.cast<String>()
           : const <String>[],
       autocorrect: p['autocorrect'] != false,
       enableSuggestions: p['enableSuggestions'] != false,
-      maxLines: p['obscureText'] == true ? 1 : maxLines,
-      minLines: p['obscureText'] == true ? null : minLines?.clamp(1, maxLines),
+      maxLines: maxLines,
+      minLines: obscure ? null : minLines?.clamp(1, maxLines ?? minLines),
+      enableInteractiveSelection: p['enableInteractiveSelection'] as bool?,
+      showCursor: p['showCursor'] as bool?,
+      cursorWidth: FlutterUIRenderer._double(p['cursorWidth']) ?? 2.0,
+      cursorHeight: FlutterUIRenderer._double(p['cursorHeight']),
+      cursorRadius: switch (p['cursorRadius']) {
+        [final num x, final num y] =>
+          Radius.elliptical(x.toDouble(), y.toDouble()),
+        _ => null,
+      },
       cursorColor: FlutterUIRenderer._color(p['cursorColor']),
       textInputAction: _action(
         p['textInputAction'],
-        multiline: maxLines > 1 && p['obscureText'] != true,
+        // A text keyboard cannot attach with a multiline newline action.
+        multiline: maxLines != 1 && p['keyboardType'] != 'text',
       ),
       // Suppress EditableText's default traversal when the form supplies
       // its own links. Flutter still calls onSubmitted exactly once.
@@ -3768,8 +3783,16 @@ class _NodeTextFieldState extends State<_NodeTextField> {
             }
           : null,
       keyboardType: switch (p['keyboardType']) {
-        'number' => TextInputType.number,
-        'decimal' => const TextInputType.numberWithOptions(decimal: true),
+        'number' || 'decimal' => TextInputType.numberWithOptions(
+          signed: p['signed'] == true,
+          decimal: p['keyboardType'] == 'decimal',
+        ),
+        'text' => TextInputType.text,
+        'datetime' => TextInputType.datetime,
+        'visiblePassword' => TextInputType.visiblePassword,
+        'name' => TextInputType.name,
+        'streetAddress' => TextInputType.streetAddress,
+        'none' => TextInputType.none,
         'email' => TextInputType.emailAddress,
         'phone' => TextInputType.phone,
         'url' => TextInputType.url,
@@ -3805,8 +3828,23 @@ class _NodeTextFieldState extends State<_NodeTextField> {
               fontWeight: FlutterUIRenderer._fontWeight(p['fontWeight']),
             ),
       decoration: InputDecoration(
-        filled: p['fillColor'] != null,
+        filled: p['useThemeFill'] == true
+            ? p['filled'] as bool?
+            : p['fillColor'] != null,
         fillColor: FlutterUIRenderer._color(p['fillColor']),
+        isDense: p['isDense'] as bool?,
+        alignLabelWithHint: p['alignLabelWithHint'] as bool?,
+        prefixText: FlutterUIRenderer._optString(p['prefixText']),
+        suffixText: FlutterUIRenderer._optString(p['suffixText']),
+        counterText: FlutterUIRenderer._optString(p['counterText']),
+        helperMaxLines: switch (FlutterUIRenderer._double(p['helperMaxLines'])) {
+          final lines? when lines.isFinite && lines >= 1 => lines.toInt(),
+          _ => null,
+        },
+        floatingLabelBehavior: p['alwaysFloatLabel'] == true
+            ? FloatingLabelBehavior.always
+            : null,
+        errorStyle: _textStyle(p['errorStyle']),
         contentPadding: switch (p['contentPadding']) {
           [final num l, final num t, final num r, final num b] =>
             EdgeInsets.fromLTRB(
@@ -3837,11 +3875,9 @@ class _NodeTextFieldState extends State<_NodeTextField> {
           ),
           final icon => icon,
         },
-        // The outline the app asked for; an outlined box when it asked for
-        // none, which is what every field here was. Given a side, every
-        // state draws it - Flutter would otherwise keep its own colours for
-        // a field at rest and one with the caret in it.
-        border: _border(p),
+        // Let InputDecorator resolve widget defaults from the Flutter theme.
+        // A raw node without a border still gets the original outline.
+        border: p['useThemeBorder'] == true ? null : _border(p),
         enabledBorder: p['borderColor'] == null ? null : _border(p),
         focusedBorder:
             p['borderColor'] == null && p['focusedBorderColor'] == null
