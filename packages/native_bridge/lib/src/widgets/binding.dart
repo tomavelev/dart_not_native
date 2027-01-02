@@ -474,7 +474,16 @@ class _RootScope extends Widget {
     final data = dark
         ? _dark ??= ThemeData.fromAppTheme(theme.dark, dark: true)
         : _light ??= ThemeData.fromAppTheme(theme);
-    return Theme(data: data, child: child)._render(owner);
+    final themed = Theme(data: data, child: child);
+    // Supply an inherited default before directional geometry is resolved.
+    // A nested Directionality or MaterialApp can still choose its own direction.
+    if (owner.host.renderer case TextDirectionHost(hostRtl: final rtl?)) {
+      return Directionality(
+        textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+        child: themed,
+      )._render(owner);
+    }
+    return themed._render(owner);
   }
 }
 

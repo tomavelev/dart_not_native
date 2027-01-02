@@ -53,7 +53,14 @@ class FlutterUIRenderer
         FlutterViewAdapterHost,
         LocalHeroTagHost,
         ReversedLazyListHost,
+        TextDirectionHost,
         FrameTickerHost {
+  TextDirection? _hostDirection;
+
+  @override
+  bool? get hostRtl =>
+      _hostDirection == null ? null : _hostDirection == TextDirection.rtl;
+
   @override
   VoidCallback startFrameTicker(TickerCallback onTick) {
     final ticker = Ticker(onTick)..start();
@@ -290,11 +297,8 @@ class FlutterUIRenderer
     // Read once, at the root, so every node below paints one appearance even
     // if the device flips mid-build.
     _platformIsDark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
-    // The direction is the tree's to say, not the host's: a tree that states
-    // none reads left to right on every renderer, so it does here too, even
-    // inside a Flutter app whose own locale is Arabic. Everything Flutter
-    // draws below - a row's order, an app bar's ends, a list tile, a text
-    // field's icons, the back arrow - follows this one widget.
+    // Hosted widgets have already resolved directional insets and row order.
+    // Follow the resulting tree here. Raw nodes still default to LTR.
     final rtl = tree.props[RootProps.textDirection] == 'rtl';
     // The page's number is its key below: a new one is what makes the switch
     // keep the widgets of the page before it and move from one to the other.
@@ -5019,6 +5023,10 @@ class NativeUIAppHostState extends State<NativeUIAppHost>
 
   void _mountApp() {
     _renderer = FlutterUIRenderer(onTreeChanged: _rebuild, theme: widget.theme);
+    // Mount renders synchronously, before didChangeDependencies can subscribe.
+    _renderer._hostDirection = context
+        .getInheritedWidgetOfExactType<Directionality>()
+        ?.textDirection;
     widget.app.mount(renderer);
   }
 
@@ -5040,6 +5048,11 @@ class NativeUIAppHostState extends State<NativeUIAppHost>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _route = ModalRoute.of(context);
+    final direction = Directionality.maybeOf(context);
+    if (_renderer._hostDirection != direction) {
+      _renderer._hostDirection = direction;
+      widget.app.render();
+    }
   }
 
   @override

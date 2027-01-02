@@ -180,6 +180,12 @@ abstract final class RendererEvents {
   static const String lifecycle = 'dnn:lifecycle';
 }
 
+/// Reading direction supplied by an enclosing host to the widget layer.
+/// Null when there is no enclosing direction.
+abstract interface class TextDirectionHost {
+  bool? get hostRtl;
+}
+
 /// Supports lazy windows whose first row is at the bottom of the viewport.
 /// Range events and offsets count from that edge.
 abstract interface class ReversedLazyListHost {}
