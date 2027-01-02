@@ -193,6 +193,31 @@ void main() {
       expect(_nodes(tile).first.props, isNot(contains('checkableTileLabel')));
     });
 
+    test('a link in a rich title stays separate from the checkbox', () {
+      final link = TapGestureRecognizer()..onTap = () {};
+      addTearDown(link.dispose);
+      final tile = CheckboxListTile(
+        title: Text.rich(
+          TextSpan(
+            text: 'Accept the ',
+            children: [TextSpan(text: 'terms', recognizer: link)],
+          ),
+        ),
+        value: false,
+        onChanged: (_) {},
+      );
+      expect(_nodes(tile).first.props, isNot(contains('checkableTileLabel')));
+    });
+
+    test('a standalone switch keeps its own action in a passive row', () {
+      final tile = ListTile(
+        internalAddSemanticForOnTap: false,
+        title: const Text('Account'),
+        trailing: Switch(value: true, onChanged: (_) {}),
+      );
+      expect(_nodes(tile).first.props, isNot(contains('checkableTileLabel')));
+    });
+
     test('spoken titles and custom subtitles stay accessible', () {
       final tile = CheckboxListTile(
         title: const Text('SMS', semanticsLabel: 'Text messages'),

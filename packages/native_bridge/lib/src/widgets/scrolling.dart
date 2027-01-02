@@ -1906,7 +1906,14 @@ class ListTile extends Widget {
   // Android can expose the whole tappable row as the checkable control.
   // Leave custom content and independent actions in the accessibility tree.
   String? _checkableTileLabel(_Owner owner) {
-    bool isControl(Widget? w) => w is Checkbox || w is Switch || w is Radio;
+    // The control tiles pass their title to the control they operate.
+    // A standalone switch in a plain ListTile may have its own action.
+    bool isControl(Widget? w) => switch (w) {
+      Checkbox(:final labelledBy) ||
+      Switch(:final labelledBy) ||
+      Radio(:final labelledBy) => identical(labelledBy, title),
+      _ => false,
+    };
     final leads = isControl(leading);
     if (leads == isControl(trailing)) return null;
     final other = leads ? trailing : leading;
@@ -1914,6 +1921,8 @@ class ListTile extends Widget {
       return null;
     }
     String? name(Widget? w) {
+      // Rich spans can contain links or inline widgets.
+      if (w is Text && w.textSpan != null) return null;
       if (w is Text && w.semanticsLabel != null) return w.semanticsLabel;
       return _stringOf(w, owner);
     }
