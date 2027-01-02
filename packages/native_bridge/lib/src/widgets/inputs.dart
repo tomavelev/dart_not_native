@@ -1195,7 +1195,12 @@ class FormFieldState<T> extends State<FormField<T>> {
     return !hasError;
   }
 
-  void _validate() => _errorText = widget.validator?.call(_value);
+  void _validate() {
+    // A forced error supplies the result without invoking the validator.
+    _errorText = widget.forceErrorText == null
+        ? widget.validator?.call(_value)
+        : null;
+  }
 
   /// The user changed the field to [value].
   void didChange(T? value) {
